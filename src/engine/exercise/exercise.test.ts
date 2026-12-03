@@ -61,7 +61,7 @@ describe("katalog badawczy", () => {
   });
   it("kandydaci nie wchodzą do puli produkcyjnej i nie przechodzą kwalifikacji", () => {
     for (const id of Object.keys(CANDIDATES)) expect(VARIANTS[id]).toBeUndefined();
-    expect(Object.keys(CANDIDATES).filter((id) => RESEARCH.find((r) => r.id === id)!.module === "dynamic_mobility")).toHaveLength(20); // mobilność nie weszła do puli
+    expect(Object.keys(CANDIDATES).every((id) => !!RESEARCH.find((r) => r.id === id))).toBe(true);
     expect(qualify(CANDIDATES["research-goblet-squat"]!, fullCtx())).toMatchObject({ ok: false, code: "not_published" });
     const slot = { id: "t", fn: "squat_main", role: "main_stimulus" as const, preferred: ["back-squat"] };
     const e = getEligibleExercises(fullCtx(), slot, { ...VARIANTS, ...CANDIDATES });
@@ -79,10 +79,10 @@ describe("katalog badawczy", () => {
 });
 
 describe("pula produkcyjna", () => {
-  it("pula: 55 pozycji trenera + 184 dopuszczone kandydaci + 16 uzupełnień, wszystkie z treścią; kandydaci bez treści nie wchodzą", () => {
+  it("pula: 55 pozycji trenera + 204 dopuszczonych kandydatów (z mobilnością) + 16 uzupełnień, wszystkie z treścią; kandydaci bez treści nie wchodzą", () => {
     expect(Object.keys(LEGACY_VARIANTS)).toHaveLength(55);
-    expect(PUBLISHED_RESEARCH).toHaveLength(184);
-    expect(Object.keys(VARIANTS)).toHaveLength(255);
+    expect(PUBLISHED_RESEARCH).toHaveLength(204);
+    expect(Object.keys(VARIANTS)).toHaveLength(275);
     for (const v of Object.values(VARIANTS)) { expect(v.contentStatus, v.id).toBe("complete"); expect(v.instructionsPl.length, v.id).toBeGreaterThan(0); expect(v.functions.length, v.id).toBeGreaterThan(0); }
     for (const v of PUBLISHED_RESEARCH) { expect(v.reviewStatus).toBe("reviewed"); expect(v.media).toBeUndefined(); } // przygotowane do przeglądu trenera; bez cudzych animacji
     expect(validateSwaps(VARIANTS)).toEqual([]);
@@ -135,12 +135,14 @@ describe("generowanie", () => {
     expect(ids).not.toContain("back-squat");
     expect(ids).not.toContain("hang-power-clean");
     const sq = allItems(s).find((i) => i.slot.fn === "squat_main");
-    expect(sq?.variantId).toBe("bw-squat"); // pierwszy wybór odpada, wchodzi najbliższy dopuszczony wariant tej samej funkcji
+    expect(sq?.variantId).toBe("goblet-squat"); // sztanga odpada (wysokie ryzyko), wchodzi najbliższy dopuszczony wariant
+    expect(sq?.soft).toContain("learned_squat_pattern"); // niskie ryzyko: w planie z prośbą o potwierdzenie
     expect(s.selections[sq!.selectionId]!.rejected.some((r) => r.variantId === "back-squat" && r.code === "missing_prerequisite")).toBe(true);
     const o = s.omitted.find((x) => x.plannedVariantId === "hang-power-clean")!;
     expect(o.code).toBe("supervision_required");
     expect(o.unlock?.kind).toBe("supervision");
-    for (const i of allItems(s)) expect(qualify(VARIANTS[i.variantId]!, ctx0())).toEqual({ ok: true });
+    for (const i of allItems(s)) expect(qualify(VARIANTS[i.variantId]!, ctx0()).ok).toBe(true);
+    for (const id of ["back-squat", "bench-press", "kb-swing"]) expect(qualify(VARIANTS[id]!, ctx0()).ok).toBe(false); // wysokie ryzyko: blokada
   });
   it("zamiennik z fallbacku dostaje nową receptę (nie tekst z back squat)", () => {
     const c = ctx0({ competences: setCompetences(emptyState(), ["learned_squat_pattern"], "self_assessed", "2026-11-01").competences });
@@ -246,11 +248,11 @@ describe("adaptacja i zmiany – ta sama kwalifikacja", () => {
   it("ręczna zamiana na niekwalifikowane ćwiczenie jest odrzucona tą samą regułą", () => {
     const c = ctx0({ competences: setCompetences(emptyState(), ["learned_squat_pattern"], "self_assessed", "d").competences });
     const s = generateSession(fullCtx(), intensity, { date: "d", deload: false });
-    const sq = allItems(s).find((i) => i.variantId === "back-squat")!;
-    const p = previewExerciseChange(s, { kind: "swap", itemId: sq.itemId, toVariantId: "step-up" }, c);
+    const clean = allItems(s).find((i) => i.variantId === "hang-power-clean")!;
+    const p = previewExerciseChange(s, { kind: "swap", itemId: clean.itemId, toVariantId: "kb-swing" }, c);
     expect(p.ok).toBe(false);
     expect(p.reasons[0]!.code).toBe("missing_prerequisite");
-    expect(swapCandidates(s, sq.itemId, c).find((x) => x.variant.id === "step-up")!.q.ok).toBe(false);
+    expect(swapCandidates(s, clean.itemId, c).find((x) => x.variant.id === "kb-swing")!.q.ok).toBe(false);
   });
   it("usunięcie głównego ćwiczenia oznacza utratę celu i zachowuje informację o pominiętym", () => {
     const c = fullCtx();
@@ -272,9 +274,9 @@ describe("adaptacja i zmiany – ta sama kwalifikacja", () => {
   it("operacje zapisane odtwarzają się deterministycznie, a niekwalifikowane są pomijane", () => {
     const c = fullCtx();
     const s = generateSession(c, intensity, { date: "d", deload: false });
-    const sq = allItems(s).find((i) => i.variantId === "back-squat")!;
-    const ops = [{ op: { kind: "swap", itemId: sq.itemId, toVariantId: "goblet-squat" } as const }];
-    expect(allItems(replayOps(s, ops, c).session).some((i) => i.variantId === "goblet-squat")).toBe(true);
+    const clean = allItems(s).find((i) => i.variantId === "hang-power-clean")!;
+    const ops = [{ op: { kind: "swap", itemId: clean.itemId, toVariantId: "kb-swing" } as const }];
+    expect(allItems(replayOps(s, ops, c).session).some((i) => i.variantId === "kb-swing")).toBe(true);
     const weak = ctx0();
     expect(replayOps(s, ops, weak).applied).toHaveLength(0);
   });
@@ -421,5 +423,90 @@ describe("cele, sezon, zmęczenie i sprzęt", () => {
     expect(derived.length).toBeGreaterThan(100);
     for (const s of derived) { const a = VARIANTS[s.from]!, b = VARIANTS[s.to]!; expect(a.functions.includes(s.slotFn) && b.functions.includes(s.slotFn)).toBe(true); expect(a.family).toBe(b.family); }
     expect(derived.some((s) => s.from === "nordic-curl" && s.to === "sl-rdl-bw")).toBe(false);
+  });
+});
+
+describe("nazwy i słownictwo", () => {
+  it("każde ćwiczenie ma nazwę angielską (bez polskich znaków) i polski opis; sesje mają angielskie nazwy", async () => {
+    const { sessionName } = await import("./names");
+    for (const v of Object.values(VARIANTS)) {
+      expect(v.nameEn, v.id).toMatch(/^[\x20-\x7E°–]+$/);
+      expect(v.nameEn, v.id).not.toMatch(/[ąćęłńóśźż]/i);
+      expect(v.namePl.length, v.id).toBeGreaterThan(2);
+    }
+    for (const t of [...TEMPLATES, ...GOAL_TEMPLATES]) expect(sessionName(t.id, t.name).en, t.id).toMatch(/^[\x20-\x7E–+]+$/);
+  });
+});
+
+describe("ćwiczenia z puli silnika w zapisie kg i progresji", () => {
+  it("nowe ćwiczenia z ciężarem są obsługiwane jak te z notatek trenera", async () => {
+    const { suggestNext, isLoaded } = await import("../progress");
+    expect(isLoaded("ext-dumbbell-lateral-raise")).toBe(true);
+    expect(isLoaded("research-push-up")).toBe(false);
+    const s = suggestNext("ext-dumbbell-lateral-raise", 7.5, "none", false, "all");
+    expect(s?.options).toContain("raise");
+    expect(s!.to - s!.from).toBe(1.25); // górna część ciała: mały krok
+    expect(suggestNext("ext-dumbbell-lateral-raise", 7.5, "none", false, "partial")?.options).not.toContain("raise");
+  });
+});
+
+describe("mobilność dynamiczna: rozgrzewka, aktywacja meczowa", () => {
+  it("rozgrzewka jest pierwszym blokiem i pasuje do dnia (dół, góra, sprint)", async () => {
+    const { withWarmup } = await import("./templates");
+    const names = (t: Parameters<typeof withWarmup>[0], v?: "upper") => allItems(generateSession(fullCtx(), withWarmup(t, v), { date: "d", deload: false })).filter((i) => i.slot.blockTitle === "Warm-up").map((i) => i.variantId);
+    const hypU = GOAL_TEMPLATES.find((t) => t.id === "hyp-upper")!;
+    const sprint = TEMPLATES.find((t) => t.id === "sprint-a")!;
+    const gen = generateSession(fullCtx(), withWarmup(intensity), { date: "d", deload: false });
+    expect(gen.blocks[0]!.title).toBe("Warm-up");
+    expect(gen.blocks[0]!.items.length).toBe(4);
+    expect(names(sprint).every((id) => VARIANTS[id]!.functions.some((f) => f.startsWith("mobility")))).toBe(true);
+    expect(names(sprint)).toContain("research-knee-to-wall-ankle-rock");
+    expect(names(hypU).some((id) => /thoracic|open-book|wall-slide|scapular|shoulder/.test(id))).toBe(true);
+    expect(names(intensity, "upper").every((id) => !VARIANTS[id]!.lowerBody)).toBe(true);
+  });
+  it("aktywacja przed meczem jest pełną sesją z mobilnością, sprężystością i lekkim przyspieszeniem", async () => {
+    const { MATCH_ACTIVATION, withWarmup } = await import("./templates");
+    const s = generateSession(fullCtx({ mdPhase: "MD-1" }), withWarmup(MATCH_ACTIVATION), { date: "d", deload: false });
+    expect(s.omitted).toEqual([]);
+    expect(allItems(s).length).toBe(6);
+    expect(allItems(s).some((i) => i.rx.type === "sprint")).toBe(true);
+    const beginner = generateSession(ctx0({ mdPhase: "MD-1" }), withWarmup(MATCH_ACTIVATION), { date: "d", deload: false });
+    expect(allItems(beginner).length).toBeGreaterThanOrEqual(5); // mobilność niskiego ryzyka jest w planie z prośbą o potwierdzenie
+  });
+});
+
+describe("sesje biegowe: formaty z puli wydolnościowej", () => {
+  const mas = { ms: 4.4, kmh: 15.8, paceSecPerKm: 227 };
+  const base = { mas, level: "intermediate" as const, checkIn: OK_CHECK };
+  const run = async (c: AthleteContext, phase: "volume" | "intensity" | "deload", extra: Record<string, unknown> = {}) => { const { runPlan } = await import("./running"); return runPlan(c, { ...base, phase, ...extra }); };
+  it("bez MAS zostaje test MAS; interwały MAS tylko z aktualnym MAS", async () => {
+    expect((await run(fullCtx(), "volume", { mas: null })).isTest).toBe(true);
+    const formats = new Set<string>();
+    for (const seed of ["a", "b", "c", "d", "e", "f", "g", "h"]) formats.add((await run(fullCtx({ seed, season: "offseason" }), "volume")).variantId!);
+    expect([...formats].every((id) => ["research-mas-based-running-intervals", "research-extensive-tempo-run-intervals"].includes(id))).toBe(true);
+    expect(formats.size).toBe(2); // rotacja formatu między blokami
+  });
+  it("intensywność: 15/15 lub powtarzane sprinty, a RSA tylko poza sezonem i nigdy MD-2/MD-3", async () => {
+    const seeds = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"];
+    const rsa = async (extra: Partial<AthleteContext>) => (await Promise.all(seeds.map((seed) => run(fullCtx({ seed, ...extra }), "intensity")))).filter((r) => r.variantId === "research-repeated-straight-line-sprints").length;
+    expect(await rsa({ season: "preseason" })).toBeGreaterThan(0);
+    expect(await rsa({ season: "inseason" })).toBe(0);
+    expect(await rsa({ season: "offseason", mdPhase: "MD-2" })).toBe(0);
+    expect(await rsa({ season: "offseason", mdPhase: "MD-3" })).toBe(0);
+  });
+  it("rozładowanie i ciężki dzień: bieg łatwy lub run-walk, bez interwałów", async () => {
+    const f = fullCtx(); const noBike = { ...f, declared: { ...f.declared, equipment: f.declared.equipment.filter((t) => t !== "stationary_bike" && t !== "rowing_ergometer") } };
+    for (const r of [await run(noBike, "deload"), await run(noBike, "volume", { checkIn: { recovery: 1, feeling: 1, less: false } })])
+      expect(["research-continuous-easy-run", "research-run-walk-intervals"]).toContain(r.variantId);
+  });
+  it("rower i wioślarz tylko po deklaracji, i tylko gdy „dziś bez biegu” lub przeciążenie", async () => {
+    const decl = { declared: { equipment: ["stationary_bike", "rowing_ergometer"], environment: [], people: [] } };
+    const withGear = fullCtx(decl);
+    expect((await run(fullCtx({ declared: { equipment: [], environment: [], people: [] } }), "volume", { noRunToday: true })).noGps).toBeFalsy();
+    const bike = await run(withGear, "volume", { noRunToday: true });
+    expect(bike.noGps).toBe(true);
+    expect(["research-continuous-stationary-bike-ride", "research-stationary-bike-intervals", "research-rowing-ergometer-intervals"]).toContain(bike.variantId);
+    expect((await run({ ...withGear, weekLoad: "veryHigh" }, "volume")).noGps).toBe(true);
+    expect((await run(withGear, "volume")).noGps).toBeFalsy();
   });
 });

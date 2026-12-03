@@ -3,13 +3,13 @@
 Dane źródłowe (zlecenie v1.0, 23.11.2026): `src/engine/exercise/data/research-catalog.compact.json` (237 kandydatów; suma kontrolna rozwiniętych
 rekordów jest sprawdzana testem) i `source-registry.json` (24 źródła, mapa tagów). Rekordy w źródle zostają `research_candidate`, `autoPublish=false`.
 
-## Pula produkcyjna (255 ćwiczeń)
+## Pula produkcyjna (275 ćwiczeń)
 | Część | Liczba | Status |
 |---|---|---|
 | Notatki trenera (A–E), ID bez zmian | 55 | `published`, animacje z `exercises/info.ts` |
-| Kandydaci badawczy dopuszczeni do planu | 184 (gym, balistyka, plyo, sprint, COD, wydolność) | `reviewed` = **treść przygotowana, czeka na przegląd trenera**; karta tekstowa, bez animacji |
+| Kandydaci badawczy dopuszczeni do planu | 204 (gym, balistyka, plyo, sprint, COD, wydolność, mobilność dynamiczna) | `reviewed` = **treść przygotowana, czeka na przegląd trenera**; karta tekstowa, bez animacji |
 | Uzupełnienia BallWise: gumy i hantle do hipertrofii (`ext-*`) | 16 | `reviewed`; źródło: praktyka trenerska, nie badanie wariantu |
-| Poza pulą | 20 (mobilność dynamiczna) + 33 scalone duplikaty (pozycje trenera mają je 1:1) | kandydaci |
+| Poza pulą | 33 scalone duplikaty (pozycje trenera mają je 1:1) | kandydaci |
 
 Kandydaci bez instrukcji nie wchodzą do puli (`incomplete_content`). Zamienniki: ręczne zatwierdzone (`status: approved`) oraz wyprowadzone
 (`derived`: ta sama funkcja slotu, rodzina, rodzaj skurczu, typ recepty i jednostka) – wszystkie wyprowadzone do przeglądu trenera.

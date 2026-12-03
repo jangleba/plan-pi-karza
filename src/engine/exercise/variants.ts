@@ -2,6 +2,7 @@ import { EXERCISES } from "../library";
 import { RESEARCH } from "./researchData";
 import { publishResearch } from "./publish";
 import { EXTENSIONS } from "./extensions";
+import { LEGACY_NAMES } from "./names";
 import { INFO } from "../../exercises/info";
 import type { Contraction, ExerciseVariant, Laterality, LoadConvention, Role, RxType } from "./types";
 
@@ -94,7 +95,7 @@ function build(id: string): ExerciseVariant | null {
   const env = m.env ?? [];
   const setup = (m.setup ?? [[]]).map((eq) => ({ equipmentAllOf: eq, environmentAllOf: env, people: m.people ?? [] }));
   return {
-    id, version: 1, canonicalId: id, nameEn: e.name, namePl: e.name,
+    id, version: 1, canonicalId: id, nameEn: LEGACY_NAMES[id]?.[0] ?? e.name, namePl: LEGACY_NAMES[id]?.[1] ?? e.name,
     family: m.fam, movementPatterns: m.pat, jointActions: [e.joint], primaryGoal: m.goal, secondaryGoals: m.sec ?? [],
     functions: m.fn, roles: m.roles, contraction: m.c ?? "dynamic", laterality: m.lat ?? "bilateral",
     minimumAge: 16, setupOptions: setup.length ? setup : SETUP_NONE,
@@ -125,4 +126,7 @@ export const VARIANTS: Record<string, ExerciseVariant> = {
   ...Object.fromEntries(EXTENSIONS.map((v) => [v.id, v])),
 };
 
+/** Nazwa pokazywana w aplikacji: angielska (zgodnie ze zleceniem); opis po polsku jest pod nazwą. */
+export const displayName = (id: string): string => VARIANTS[id]?.nameEn ?? EXERCISES[id]?.name ?? id;
+export const descriptionPl = (id: string): string => VARIANTS[id]?.namePl ?? "";
 export const getVariant = (id: string, pool: Record<string, ExerciseVariant> = VARIANTS): ExerciseVariant | undefined => pool[id];

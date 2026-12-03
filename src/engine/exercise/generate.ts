@@ -38,12 +38,12 @@ export function slotFor(template: SessionTemplate, bi: number, ii: number, item:
   return { id, fn, role: v.roles[0] ?? "accessory", preferred, blockTitle: template.blocks[bi]?.title, ...(item.hyp ? { rotate: true } : {}) };
 }
 
-export interface Eligibility { eligible: ExerciseVariant[]; rejected: Array<{ variantId: string; code: string; messagePl: string; q: Extract<Qualification, { ok: false }> }> }
+export interface Eligibility { soft: Record<string, string[]>; eligible: ExerciseVariant[]; rejected: Array<{ variantId: string; code: string; messagePl: string; q: Extract<Qualification, { ok: false }> }> }
 
 /** Kandydaci dla slotu: preferencje slotu, potem reszta puli o tej samej funkcji; każdy przechodzi wspólną kwalifikację. */
 export function getEligibleExercises(ctx: AthleteContext, slot: Slot, pool: Pool = VARIANTS): Eligibility {
   const ids = [...new Set([...slot.preferred, ...Object.keys(pool).filter((id) => pool[id]!.functions.includes(slot.fn)).sort()])];
-  const out: Eligibility = { eligible: [], rejected: [] };
+  const out: Eligibility = { soft: {}, eligible: [], rejected: [] };
   for (const id of ids) {
     const v = pool[id];
     if (!v) continue;
@@ -51,7 +51,7 @@ export function getEligibleExercises(ctx: AthleteContext, slot: Slot, pool: Pool
     // w sezonie nie wprowadzamy nowych ciężkich ruchów poza pierwszym wyborem szablonu (utrzymanie, nie przeciążanie nowością)
     if (q.ok && ctx.season === "inseason" && id !== slot.preferred[0] && (v.cns === 3 || v.contraction === "eccentric_emphasis") && !ctx.familiarVariants.includes(id))
       q = { ok: false, code: "new_heavy_in_season", messagePl: "W sezonie nie wprowadzamy nowych ciężkich ruchów." };
-    if (q.ok) out.eligible.push(v);
+    if (q.ok) { out.eligible.push(v); if (q.soft?.length) out.soft[id] = q.soft; }
     else out.rejected.push({ variantId: id, code: q.code, messagePl: q.messagePl, q });
   }
   return out;
@@ -68,9 +68,9 @@ export function chooseVariant(ctx: AthleteContext, slot: Slot, elig: Eligibility
   const prefer = (v: ExerciseVariant) => (ctx.prefs[v.id]?.mode === "prefer" ? 0 : 1);
   const tie = (v: ExerciseVariant) => fnv(`${ctx.seed}|${rotationIndex(ctx)}|${slot.id}|${v.id}`);
   const rotating = !slot.ladder && ((ROTATION_POLICY.rotatingRoles as readonly string[]).includes(slot.role) || !!slot.rotate);
-  // różnorodność poza sezonem: także inne dopuszczone ćwiczenia tej funkcji, nie cięższe niż pierwszy wybór; w sezonie tylko preferowane
-  const cap = VARIANTS[slot.preferred[0] ?? ""]?.cns ?? 3;
-  const top = pool.filter((v) => slot.preferred.includes(v.id) || (ctx.season !== "inseason" && v.cns <= cap && v.roles.some((r) => r === slot.role || r === "accessory")));
+  // rotacja tylko wśród wybranych (kuratorowanych) preferencji miejsca – nie wśród całej puli, żeby nie trafiały tu np. pompki przy ścianie
+  const curated = slot.preferred.slice(0, 4);
+  const top = pool.filter((v) => curated.includes(v.id));
   if (rotating && top.length > 1) {
     const sorted = [...top].sort((a, b) => prefer(a) - prefer(b) || tie(a) - tie(b) || a.id.localeCompare(b.id));
     const v = sorted[0]!;
@@ -114,7 +114,7 @@ export function generateSession(ctx: AthleteContext, template: SessionTemplate, 
       const rx = hypRx ? prescribe(pick.v, slot.role, phase, { hyp: true, young, sets: item.sets }) : same ? rxFromItem(item, pick.v) : prescribe(pick.v, slot.role, phase, { young });
       const selId = `sel:${itemId}`;
       selections[selId] = { id: selId, itemId, slotId: slot.id, variantId: pick.v.id, code: pick.code, reasonPl: pick.reasonPl, rejected: elig.rejected.map((r) => ({ variantId: r.variantId, code: r.code })), policyVersion: POLICY_VERSION, seed: ctx.seed };
-      items.push({ itemId, slot, variantId: pick.v.id, variantVersion: pick.v.version, rx, ...(same && item.note ? { note: item.note } : {}), selectionId: selId });
+      items.push({ itemId, slot, variantId: pick.v.id, variantVersion: pick.v.version, rx, ...(same && item.note ? { note: item.note } : {}), selectionId: selId, ...(elig.soft[pick.v.id] ? { soft: elig.soft[pick.v.id] } : {}) });
     });
     // uzupełnienie z puli: za każde pominięte ćwiczenie tego bloku jeden dopuszczony ruch tego samego wzorca (nowa recepta, bez skipów zawodnika)
     const lost = omitted.filter((o) => o.itemId.includes(`/b${bi}i`) && o.code !== "skip_next");
@@ -130,12 +130,12 @@ export function generateSession(ctx: AthleteContext, template: SessionTemplate, 
       const selId = `sel:${itemId}`;
       const slot: Slot = { ...o.slot, id: `${o.slot.id}+fill`, fn: cand.functions[0] ?? o.slot.fn, role: cand.roles.includes("accessory") ? "accessory" : cand.roles[0]!, preferred: [cand.id] };
       selections[selId] = { id: selId, itemId, slotId: slot.id, variantId: cand.id, code: "backfill", reasonPl: "Uzupełnienie: pierwotne ćwiczenie odpadło, więc wzięto dopuszczony ruch tego samego wzorca.", rejected: [], policyVersion: POLICY_VERSION, seed: ctx.seed };
-      items.push({ itemId, slot, variantId: cand.id, variantVersion: cand.version, rx: prescribe(cand, slot.role, phase), selectionId: selId });
+      const qc = qualify(cand, ctx);
+      items.push({ itemId, slot, variantId: cand.id, variantVersion: cand.version, rx: prescribe(cand, slot.role, phase), selectionId: selId, ...(qc.ok && qc.soft ? { soft: qc.soft } : {}) });
     }
     if (items.length) blocks.push({ title: b.title, items });
   });
   const notes: string[] = [];
-  if (omitted.length) notes.push(`Sesja ma ${blocks.reduce((a, b) => a + b.items.length, 0)} z ${template.blocks.reduce((a, b) => a + b.items.length, 0)} ćwiczeń z planu trenera – reszty nie możemy dziś bezpiecznie dobrać. W „Pominiętych” potwierdzisz, co umiesz i jaki masz sprzęt.`);
   return { id: `${opts.date}:${template.id}`, date: opts.date, templateId: template.id, module: template.module, version: 1, blocks, omitted, selections, notes, requiredFns: [...requiredFns] };
 }
 
@@ -152,7 +152,7 @@ export function toBlocks(session: GeneratedSession): Block[] {
   return session.blocks.map((b) => ({
     title: b.title,
     items: b.items.map((i): Item => ({
-      id: i.itemId, exerciseId: i.variantId, sets: i.rx.sets, reps: formatRx(i.rx),
+      id: i.itemId, exerciseId: i.variantId, sets: i.rx.sets, reps: formatRx(i.rx), ...(i.soft?.length ? { needsConfirm: true } : {}),
       ...((i.note ?? rxNote(i.rx)) ? { note: (i.note ?? rxNote(i.rx))! } : {}),
       ...(i.rx.type === "strength" && i.rx.load.pctRM ? { pctRM: i.rx.load.pctRM } : {}),
     })),

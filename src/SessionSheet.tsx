@@ -15,11 +15,15 @@ import { DrawTool } from "./tools/Draw";
 import { StimuliTool } from "./tools/Stimuli";
 import { Group, ListRow } from "./ui";
 import { CueTrainer } from "./CueTrainer";
+import { GearPicker } from "./GearPicker";
 import { ExerciseChangeSheet, type ChangeMode } from "./ExerciseChangeSheet";
-import { EXERCISES, VARIANTS, RECOVERY, RECOVERY_LIGHT, applyChoice, bodyweightTemplate, drillsFor, DRILL_GROUPS, adaptPlanned, addEvents, pickStrengthTemplate, weekLevel, weekLoadTotal, weekStartOf, loadHistory, applyUnlocks, selfConfirmable, applyExerciseChange, buildContext, consumeSkips, declare, ensureMigrated, formatRx, generateSession, loadExerciseState, loadPlanOps, previewExerciseChange, recordExerciseOutcome, replayOps, saveExerciseState, savePlanOps, setCompetences, splitTokens, toBlocks, restSuggested, estimate1RM, firstNumber, loadLog, saveLog, strainOf, suggestNext, masTestSession, mesoPhase, runSession, templateFor } from "./engine";
+import { EXERCISES, VARIANTS, RECOVERY, RECOVERY_LIGHT, applyChoice, bodyweightTemplate, drillsFor, DRILL_GROUPS, adaptPlanned, addEvents, runPlan, withWarmup, MATCH_ACTIVATION, allItems as allPlanItems, isLoaded, displayName, sessionName, SESSION_KIND_EN, pickStrengthTemplate, weekLevel, weekLoadTotal, weekStartOf, loadHistory, applyUnlocks, selfConfirmable, applyExerciseChange, buildContext, consumeSkips, declare, ensureMigrated, formatRx, generateSession, loadExerciseState, loadPlanOps, previewExerciseChange, recordExerciseOutcome, replayOps, saveExerciseState, savePlanOps, setCompetences, splitTokens, toBlocks, restSuggested, estimate1RM, firstNumber, loadLog, saveLog, strainOf, suggestNext, masTestSession, mesoPhase, runSession, templateFor } from "./engine";
 import type { Equipment, Operation, StoredOp, Unlock, ExerciseState } from "./engine";
 import type { Season, SeasonGoal } from "./engine";
 import type { CheckIn, Drill, DrillGroup, Choice, Completion, DayPlan, HistoryEvent, Level, Mas, Position, Suggestion } from "./engine";
+
+/** Spokojne ruchy na dzień regeneracji (opcjonalne, kolejność stała). */
+const RECOVERY_MOBILITY = ["research-90-90-hip-switch", "research-side-lying-open-book", "research-adductor-rock-back", "research-quadruped-thoracic-rotation"];
 
 interface ConfirmRow { exerciseId: string; kg: number; planned: string; plannedReps: number }
 
@@ -58,17 +62,19 @@ export function SessionSheet({
   const myGroup = group && myDrills.some((d) => d.group === group) ? group : (DRILL_GROUPS.find(([g]) => myDrills.some((d) => d.group === g))?.[0] ?? "dribble");
   const both = !!s && day.isClub;
   const [view, setView] = useState<"own" | "club">(s ? "own" : "club");
-  const module = s?.kind === "strength" || s?.kind === "sprint" ? s.kind : null;
+  const module = s?.kind === "strength" || s?.kind === "sprint" || s?.kind === "activation" ? s.kind : null;
   const found = module
-    ? module === "strength"
-      ? pickStrengthTemplate({ weekInCycle, position, hasGym, level, date: day.date, season, goal, goal2, sessionVariant: s?.variant })
+    ? module === "activation"
+      ? { template: withWarmup(MATCH_ACTIVATION), deload: false }
+    : module === "strength"
+      ? (() => { const p = pickStrengthTemplate({ weekInCycle, position, hasGym, level, date: day.date, season, goal, goal2, sessionVariant: s?.variant }); return { ...p, template: withWarmup(p.template, s?.variant) }; })()
       : (() => {
-          const t = templateFor(module, weekInCycle, position);
+          const t0 = templateFor(module, weekInCycle, position);
+          const t = t0 && { ...t0, template: withWarmup(t0.template) };
           // lekki sprint (dzień przed meczem, przerwa w sezonie) = mniej serii
           return t && s?.variant === "light" ? { ...t, deload: true } : t;
         })()
     : null;
-  const run = s?.kind === "run" ? (mas ? runSession(mas, s?.variant === "light" ? "deload" : mesoPhase(weekInCycle), level, checkIn, position) : masTestSession()) : null;
   // silnik ćwiczeń: wspólna kwalifikacja (wiek, sprzęt, opanowanie, nadzór) dla generowania, adaptacji i ręcznych zmian
   const [exState, setExState] = useState<ExerciseState>(() => ensureMigrated(loadExerciseState(), loadLog()));
   const updateEx = (n: ExerciseState) => { setExState(n); saveExerciseState(n); };
@@ -77,9 +83,15 @@ export function SessionSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [exState, age, level, position, equipment, hasGym, weekInCycle, season, goal, goal2, day.phase, day.date, s?.variant],
   );
+  const [noRun, setNoRun] = useState(false);
+  const hasNonRun = ["stationary_bike", "rowing_ergometer"].some((t) => exState.declared.equipment.includes(t));
+  const run = s?.kind === "run"
+    ? runPlan(ctx, { mas, phase: s?.variant === "light" ? "deload" : mesoPhase(weekInCycle), level, checkIn, position, noRunToday: noRun })
+    : null;
   const planKey = found ? `${found.template.id}|${weekInCycle}|${found.deload}|${hasGym}` : "";
   const [ops, setOps] = useState<StoredOp[]>(() => (module ? loadPlanOps(day.date, module, planKey) : []));
   const [changeMode, setChangeMode] = useState<ChangeMode | null>(null);
+  const [gearOpen, setGearOpen] = useState(false);
   const checkKey = JSON.stringify(checkIn);
   const plan = useMemo(() => {
     if (!found) return null;
@@ -88,7 +100,7 @@ export function SessionSheet({
     return replayOps(adaptedPlan, ops, ctx).session;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ctx, planKey, day.date, checkKey, ops]);
-  const adapted = found && plan ? { name: found.template.name, blocks: toBlocks(plan), notes: plan.notes } : null;
+  const adapted = found && plan ? { name: sessionName(found.template.id, found.template.name).en, sub: sessionName(found.template.id, found.template.name).pl, blocks: toBlocks(plan), notes: plan.notes } : null;
 
   /** Zastosowanie zmiany: ten sam walidator co w podglądzie; operacje zapisujemy, więc plan odtwarza się po zmianie danych. */
   const applyOp = (op: Operation, ack: boolean, remember: boolean): string | null => {
@@ -112,7 +124,7 @@ export function SessionSheet({
     const rows: ConfirmRow[] = [];
     adapted?.blocks.forEach((b) => b.items.forEach((i) => {
       const kg = Number((weights[i.id ?? ""] ?? "").replace(",", ".")); // klucz = stabilny identyfikator pozycji
-      if (!(kg > 0) || !EXERCISES[i.exerciseId]?.loaded) return;
+      if (!(kg > 0) || !isLoaded(i.exerciseId)) return;
       rows.push({ exerciseId: i.exerciseId, kg, planned: `${i.sets} × ${i.reps}`, plannedReps: firstNumber(i.reps) });
     }));
     return rows;
@@ -179,9 +191,9 @@ export function SessionSheet({
         <p className="mb-4 text-xs text-muted">Ból, zawroty głowy lub osłabienie: przerwij ćwiczenie. Jeśli objawy nie mijają, skonsultuj się z lekarzem.</p>
         {confirm.map((r) => (
           <div key={r.exerciseId} className="mb-3 rounded-2xl bg-canvas p-3">
-            <div className="text-sm font-medium">{EXERCISES[r.exerciseId]?.name}</div>
+            <div className="text-sm font-medium">{displayName(r.exerciseId)}</div>
             <div className="text-xs text-muted">Plan: {r.planned} · wpisano: {r.kg} kg</div>
-            <div className="mt-2 flex flex-col gap-1.5" role="radiogroup" aria-label={`Wykonanie: ${EXERCISES[r.exerciseId]?.name}`}>
+            <div className="mt-2 flex flex-col gap-1.5" role="radiogroup" aria-label={`Wykonanie: ${displayName(r.exerciseId)}`}>
               {OPTIONS.map(([c, t]) => (
                 <button key={c} role="radio" aria-checked={report[r.exerciseId] === c} onClick={() => setReport({ ...report, [r.exerciseId]: c })}
                   className={`rounded-xl px-3 py-2 text-left text-sm ${report[r.exerciseId] === c ? "bw-sel font-medium" : "bg-card text-ink"}`}>{t}</button>
@@ -201,7 +213,7 @@ export function SessionSheet({
           <p className="mb-4 text-sm text-muted">Propozycje na następną sesję – to ostrożne podpowiedzi, wybór należy do Ciebie.</p>
           {summary.map((sug) => (
             <div key={sug.exerciseId} className="mb-3 rounded-2xl bg-canvas p-3">
-              <div className="text-sm font-medium">{EXERCISES[sug.exerciseId]?.name}</div>
+              <div className="text-sm font-medium">{displayName(sug.exerciseId)}</div>
               <div className="text-xs text-muted">{sug.from} kg · {sug.text}</div>
               <div className="mt-2 flex flex-col gap-1.5">
                 {sug.options.includes("raise") && <button onClick={() => decide(sug, "raise")} className="rounded-xl bw-grad py-2 text-sm font-medium">Zwiększam do {sug.to} kg</button>}
@@ -222,7 +234,7 @@ export function SessionSheet({
   const club = view === "club" || !s;
   return (
     <>
-    <Sheet title={club ? "Trening klubowy" : KIND_TITLE[s.kind]} onClose={onClose}>
+    <Sheet title={club ? "Club Training" : (adapted?.name ?? SESSION_KIND_EN[s.kind] ?? KIND_TITLE[s.kind])} onClose={onClose}>
         {both && <DayTabs own={KIND_TITLE[s!.kind]!} view={view} onView={setView} />}
         {!club && suggestRest && restChoice === "ask" && (
           <div className="bw-rise mt-3 rounded-2xl border border-hairline bg-canvas p-4" role="region" aria-label="Propozycja regeneracji">
@@ -238,7 +250,7 @@ export function SessionSheet({
           <p className="mt-3 text-sm text-muted">Zamieniono na regenerację. <button onClick={() => setRestChoice("train")} className="underline">Wróć do sesji</button></p>
         )}
         {!club && !checkedIn && (s?.kind === "strength" || s?.kind === "sprint" || s?.kind === "run") && (
-          <p className="mt-3 rounded-xl border border-hairline bg-canvas px-3 py-2 text-sm text-muted">Zrób check-in na Starcie, a dopasujemy trening.</p>
+          <p className="mt-3 mb-3 rounded-xl border border-hairline bg-canvas px-3 py-2 text-sm text-muted">Zrób check-in na Starcie, a dopasujemy trening.</p>
         )}
         {club ? (
           <div className="min-h-[34vh]">
@@ -248,31 +260,31 @@ export function SessionSheet({
           </div>
         ) : adapted ? (
           <>
-            <p className="text-sm text-muted">
-              {adapted.name}{found?.deload ? " · rozładowanie" : ""}
+            <p className="-mt-2 mb-1 text-sm text-muted">
+              {[adapted.sub, found?.deload ? "tydzień rozładowania" : ""].filter(Boolean).join(" · ")}
             </p>
-            {plan && selfConfirmable(plan.omitted.map((o) => o.unlock)).length > 0 && (
-              <div className="mt-3 rounded-2xl border border-hairline bg-canvas p-3" role="region" aria-label="Brakujące ćwiczenia">
-                <p className="text-sm">Część ćwiczeń z planu trenera jest ukryta, bo nie wiemy, czy je umiesz i masz do nich sprzęt. Jeśli tak, potwierdź – nic nie zakładamy za Ciebie.</p>
-                <button type="button" onClick={() => unlock(selfConfirmable(plan.omitted.map((o) => o.unlock)))} className="mt-2 w-full rounded-xl bw-grad py-2.5 text-sm font-medium">Umiem to i mam sprzęt – pokaż pełną sesję</button>
-              </div>
-            )}
             {adapted.notes.map((n) => (
               <p key={n} className="mt-3 rounded-xl border border-hairline bg-canvas px-3 py-2 text-sm text-muted">{n}</p>
             ))}
-            <SessionBlocks blocks={adapted.blocks} mode={module === "sprint" ? "sequence" : "alternate"} log={log} weights={weights} onWeight={(k, v) => setWeights({ ...weights, [k]: v })} onOpen={(id, note) => setInfo({ id, note })} onChange={(id) => setChangeMode({ kind: "item", itemId: id })} />
+            <SessionBlocks blocks={adapted.blocks} mode={module === "strength" ? "alternate" : "sequence"} log={log} weights={weights} onWeight={(k, v) => setWeights({ ...weights, [k]: v })} onOpen={(id, note) => setInfo({ id, note })} onChange={(id) => setChangeMode({ kind: "item", itemId: id })} />
             <div className="mt-3 grid grid-cols-2 gap-2">
               <button type="button" onClick={() => setChangeMode({ kind: "add" })} className="rounded-xl bg-canvas py-2.5 text-sm">Dodaj ćwiczenie</button>
               {plan && plan.omitted.length > 0 && <button type="button" onClick={() => setChangeMode({ kind: "omitted" })} className="rounded-xl bg-canvas py-2.5 text-sm">Pominięte: {plan.omitted.length}</button>}
             </div>
+            <button type="button" onClick={() => setGearOpen(true)} className="mt-2 text-xs text-muted underline">Mój sprzęt (gumy, hantle i inne)</button>
           </>
         ) : run ? (
           <>
             <p className="text-sm text-muted">{run.title}</p>
             <MasCard mas={mas} onChange={setMas} />
-            <button onClick={() => setRunning(true)} className="mt-3 w-full rounded-2xl bw-grad py-3 text-sm font-medium">
-              {run.isTest ? "Rozpocznij test z GPS" : "Rozpocznij bieg z GPS"}
-            </button>
+            {!run.noGps && (
+              <button onClick={() => setRunning(true)} className="mt-3 w-full rounded-2xl bw-grad py-3 text-sm font-medium">
+                {run.isTest ? "Rozpocznij test z GPS" : "Rozpocznij bieg z GPS"}
+              </button>
+            )}
+            {hasNonRun && !run.isTest && (
+              <button type="button" onClick={() => setNoRun(!noRun)} className="mt-2 w-full rounded-2xl bg-canvas py-3 text-sm">{noRun ? "Wróć do biegu" : "Dziś bez biegu (rower / wioślarz)"}</button>
+            )}
             {running && (
               <RunTracker
                 session={run}
@@ -295,7 +307,7 @@ export function SessionSheet({
                 <div className="font-medium">{b.label}</div>
                 <div className="text-xs text-muted">
                   {b.reps > 1 ? `${b.sets > 1 ? `${b.sets} serie × ` : ""}${b.reps} powt. · praca ${b.workS} s, przerwa ${b.restS} s` : `${Math.round(b.workS / 60)} min`}
-                  {" · "}tempo {b.paceText} · ok. {b.distanceM} m {b.reps > 1 ? "na odcinek" : ""}
+                  {" · "}tempo {b.paceText}{b.distanceM > 0 ? ` · ok. ${b.distanceM} m${b.reps > 1 ? " na odcinek" : ""}` : ""}
                 </div>
               </div>
             ))}
@@ -338,6 +350,8 @@ export function SessionSheet({
             <p className="text-sm text-muted">{rec.title} · ok. {rec.minutes} min</p>
             <h3 className="mb-1 mt-4 text-sm font-semibold">Najważniejsze</h3>
             <ul className="list-disc pl-4 text-sm">{rec.foundation.map((x) => <li key={x}>{x}</li>)}</ul>
+            <h3 className="mb-1 mt-4 text-sm font-semibold">Lekka mobilność (opcjonalnie)</h3>
+            <ul className="text-sm">{RECOVERY_MOBILITY.map((id) => <li key={id}><button type="button" onClick={() => setInfo({ id })} className="py-1 text-left text-accent">{displayName(id)}</button></li>)}</ul>
             {rec.optional.length > 0 && (
               <>
                 <h3 className="mb-1 mt-4 text-sm font-semibold">Opcjonalnie</h3>
@@ -364,6 +378,12 @@ export function SessionSheet({
           </button>
         )}
     </Sheet>
+    {gearOpen && (
+      <Sheet title="Mój sprzęt" onClose={() => { setGearOpen(false); setExState(loadExerciseState()); }}>
+        <p className="mb-3 text-sm text-muted">Zaznacz, co masz – dobierzemy ćwiczenia z gumami, hantlami i innym sprzętem. Niczego nie zakładamy za Ciebie.</p>
+        <GearPicker />
+      </Sheet>
+    )}
     {changeMode && plan && <ExerciseChangeSheet mode={changeMode} session={plan} ctx={ctx} onApply={applyOp} onUnlock={unlock} onClose={() => setChangeMode(null)} />}
     {info && <ExerciseSheet id={info.id} note={info.note} onClose={() => setInfo(null)} />}
     {tool === "stim" && <StimuliTool onClose={() => setTool(null)} />}

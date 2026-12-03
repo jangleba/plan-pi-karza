@@ -26,7 +26,7 @@ export type QualCode =
   | "not_published" | "incomplete_content" | "age" | "no_setup" | "missing_prerequisite"
   | "supervision_required" | "familiarity_required" | "user_avoided" | "upper_only" | "near_match" | "new_heavy_in_season";
 export type Qualification =
-  | { ok: true }
+  | { ok: true; /** Brakujące, niepotwierdzone wymagania ruchu niskiego ryzyka: ćwiczenie jest w planie z prośbą o potwierdzenie. */ soft?: string[] }
   | { ok: false; code: QualCode; messagePl: string; missing?: string[]; unlock?: Unlock };
 
 /** Źródła, które wolno uznać za potwierdzenie danego wymagania. Samoocena nie wystarcza na przeszkolenie specjalisty. */
@@ -38,6 +38,9 @@ function acceptable(code: string, source: string): boolean {
 
 export function missingPrerequisites(v: ExerciseVariant, ctx: AthleteContext): string[] {
   return v.prerequisites.filter((p) => {
+    // „known_*” to dawkowanie, które podaje aplikacja; „valid_recent_mas_input” spełnia tylko aktualny pomiar MAS
+    if (p.startsWith("known_")) return false;
+    if (p === "valid_recent_mas_input") return !ctx.masKnown;
     const c = ctx.competences[p];
     return !(c && acceptable(p, c.source));
   });
@@ -59,6 +62,32 @@ export function bestSetup(v: ExerciseVariant, ctx: AthleteContext): { ok: boolea
   return best ?? { ok: true, missing: [] };
 }
 
+function qualifyRest(v: ExerciseVariant, ctx: AthleteContext, opts: { ignorePrefs?: boolean }): Qualification {
+  if (v.familiarityRequired && !ctx.familiarVariants.includes(v.id))
+    return { ok: false, code: "familiarity_required", messagePl: "Najpierw wykonaj łatwiejszy wariant tego ruchu." };
+  if (ctx.sessionVariant === "upper" && v.lowerBody)
+    return { ok: false, code: "upper_only", messagePl: "Dziś tylko góra ciała (dzień po meczu)." };
+  if (v.lowerBody && (ctx.mdPhase === "MD-1" || ctx.mdPhase === "MD+1" || ctx.mdPhase === "congested") && (v.contraction === "eccentric_emphasis" || v.cns === 3))
+    return { ok: false, code: "near_match", messagePl: "Za blisko meczu na tak ciężki ruch dolnych partii – wybieramy lżejszy." };
+  if (!opts.ignorePrefs && ctx.prefs[v.id]?.mode === "avoid")
+    return { ok: false, code: "user_avoided", messagePl: "Wybrano wcześniej zmianę tego ćwiczenia." };
+  return { ok: true };
+}
+
+/**
+ * Ryzyko ćwiczenia: wysokie = nadzór, najwyższe obciążenie układu nerwowego, skurcz balistyczny/ekscentryczny/„overcoming”, sztanga,
+ * skoki jednonóż i reaktywne, ćwiczenia z partnerem. Brak potwierdzonych wymagań blokuje je zawsze; przy niskim ryzyku tylko ostrzega.
+ */
+export function isHighRisk(v: ExerciseVariant): boolean {
+  const tokens = v.setupOptions.flatMap((o) => o.equipmentAllOf);
+  return v.supervision === "qualified_required" || v.cns === 3
+    || ["ballistic", "eccentric_emphasis", "overcoming_isometric"].includes(v.contraction)
+    || tokens.some((t) => ["barbell", "trap_bar", "safety_bar", "landmine_anchor"].includes(t))
+    || (v.allowedPrescriptionTypes[0] === "plyometric" && v.laterality !== "bilateral")
+    || v.functions.includes("reactive")
+    || v.prerequisites.some((p) => p.startsWith("qualified_instruction") || p.startsWith("agreed_"));
+}
+
 export function qualify(v: ExerciseVariant, ctx: AthleteContext, opts: { ignorePrefs?: boolean } = {}): Qualification {
   if (v.reviewStatus !== "published" && v.reviewStatus !== "reviewed")
     return { ok: false, code: "not_published", messagePl: "To ćwiczenie jest jeszcze w przeglądzie, więc nie trafia do planu." };
@@ -78,17 +107,14 @@ export function qualify(v: ExerciseVariant, ctx: AthleteContext, opts: { ignoreP
     if (needCoach.length) return { ok: false, code: "missing_prerequisite", missing: needCoach, messagePl: "Potrzebne przeszkolenie lub ocena trenera.", unlock: { kind: "competence", tokens: needCoach, variantId: v.id } };
   }
   const miss = missingPrerequisites(v, ctx);
+  if (miss.length && !isHighRisk(v)) {
+    const soft = miss;
+    const rest = qualifyRest(v, ctx, opts);
+    return rest.ok ? { ok: true, soft } : rest;
+  }
   if (miss.length)
-    return { ok: false, code: "missing_prerequisite", missing: miss, messagePl: "Nie potwierdzono, że opanowałeś(-aś) wymagane elementy.", unlock: { kind: "competence", tokens: miss, variantId: v.id } };
-  if (v.familiarityRequired && !ctx.familiarVariants.includes(v.id))
-    return { ok: false, code: "familiarity_required", messagePl: "Najpierw wykonaj łatwiejszy wariant tego ruchu." };
-  if (ctx.sessionVariant === "upper" && v.lowerBody)
-    return { ok: false, code: "upper_only", messagePl: "Dziś tylko góra ciała (dzień po meczu)." };
-  if (v.lowerBody && (ctx.mdPhase === "MD-1" || ctx.mdPhase === "MD+1" || ctx.mdPhase === "congested") && (v.contraction === "eccentric_emphasis" || v.cns === 3))
-    return { ok: false, code: "near_match", messagePl: "Za blisko meczu na tak ciężki ruch dolnych partii – wybieramy lżejszy." };
-  if (!opts.ignorePrefs && ctx.prefs[v.id]?.mode === "avoid")
-    return { ok: false, code: "user_avoided", messagePl: "Wybrano wcześniej zmianę tego ćwiczenia." };
-  return { ok: true };
+    return { ok: false, code: "missing_prerequisite", missing: miss, messagePl: "Nie potwierdzono opanowania wymaganych elementów.", unlock: { kind: "competence", tokens: miss, variantId: v.id } };
+  return qualifyRest(v, ctx, opts);
 }
 
 /** Rozdziela brakujące elementy na sprzęt, środowisko i osoby (do zapisu deklaracji zawodnika). */

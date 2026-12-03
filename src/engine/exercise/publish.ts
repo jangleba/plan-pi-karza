@@ -42,6 +42,7 @@ const rules: Array<[RegExp, string[]]> = [
   [/hip-flexion/, ["hip_flexion"]],
 ];
 
+const MOBILITY_FN: Record<string, string> = { ankle: "mobility_ankle", hip: "mobility_hip", walking_preparation: "mobility_walk", whole_body: "mobility_whole", thoracic: "mobility_thoracic", shoulder: "mobility_shoulder" };
 const FAMILY_FN: Record<string, string[]> = {
   landing: ["plyo_landing"], ankle_dominant_plyometric: ["plyo_ankle"], skipping: ["plyo_horizontal"], horizontal_plyometric: ["plyo_horizontal"],
   repeated_jump: ["plyo_repeated"], vertical_jump: ["jump_prep"], medicine_ball_throw: ["upper_power"], push_press: ["upper_power"], upper_body_plyometric: ["upper_power"],
@@ -51,12 +52,13 @@ const FAMILY_FN: Record<string, string[]> = {
   continuous_running: ["conditioning", "conditioning_aerobic"], mixed_running_walking: ["conditioning", "conditioning_aerobic"], non_running_continuous: ["conditioning", "conditioning_aerobic"],
   aerobic_intervals: ["conditioning", "conditioning_intervals"], submaximal_running_intervals: ["conditioning", "conditioning_intervals"], non_running_intervals: ["conditioning", "conditioning_intervals"], repeated_sprint: ["conditioning", "conditioning_rsa"],
 };
-const LOWER = new Set(["squat_main", "hip_hinge", "hip_ext", "knee_flex", "knee_ext", "calf", "ankle_stability", "adductor", "abductor", "hip_flexion", "iso_knee", "iso_hip", "power_block", "jump_prep", "jump_after_strength", "plyo_landing", "plyo_ankle", "plyo_horizontal", "plyo_repeated", "sprint_prep", "acceleration", "acceleration_skill", "max_speed", "speed_exposure", "curve", "decel", "cod", "reactive", "conditioning"]);
+const LOWER = new Set(["mobility_ankle", "mobility_hip", "mobility_walk", "squat_main", "hip_hinge", "hip_ext", "knee_flex", "knee_ext", "calf", "ankle_stability", "adductor", "abductor", "hip_flexion", "iso_knee", "iso_hip", "power_block", "jump_prep", "jump_after_strength", "plyo_landing", "plyo_ankle", "plyo_horizontal", "plyo_repeated", "sprint_prep", "acceleration", "acceleration_skill", "max_speed", "speed_exposure", "curve", "decel", "cod", "reactive", "conditioning"]);
 
 export function fnsFor(r: ResearchRecord): string[] {
   const id = r.id.replace(/^research-/, "");
   let fns: string[] = [];
   if (r.module === "gym") { for (const [re, f] of rules) if (re.test(id)) { fns = f; break; } }
+  else if (r.module === "dynamic_mobility") fns = [MOBILITY_FN[r.family] ?? "mobility_whole"];
   else {
     fns = FAMILY_FN[r.family] ?? [];
     if (id.includes("pogo")) fns = [...fns, "jump_prep", "jump_after_strength"];
@@ -75,6 +77,7 @@ function rxFor(r: ResearchRecord): RxType {
   if (r.module === "deceleration_cod") return "cod";
   if (r.module === "conditioning") return "conditioning";
   if (r.module === "plyometric") return "plyometric";
+  if (r.module === "dynamic_mobility") return "strength";
   if (r.module === "ballistic") return /(medicine-ball|plyometric-push-up)/.test(r.id) ? "plyometric" : "strength";
   return r.programmingUnit === "seconds" && /isometric/.test(r.contractionTypeHint) ? "isometric" : "strength";
 }
@@ -84,7 +87,7 @@ const roleFor = (r: ResearchRecord): Role[] => (r.module === "gym" ? ["main_stim
 export function publishResearch(rows: ResearchRecord[], exclude: Set<string>): ExerciseVariant[] {
   const out: ExerciseVariant[] = [];
   for (const r of rows) {
-    if (exclude.has(r.id) || r.module === "dynamic_mobility") continue;
+    if (exclude.has(r.id)) continue;
     const cues = INSTRUCTIONS[r.id.replace(/^research-/, "")];
     const tokens = new Set(r.setupOptions.flatMap((o) => o.equipmentAllOf));
     const conv = LOADED_TOKENS.find(([t]) => tokens.has(t))?.[1] ?? (tokens.has("band") || tokens.has("light_band") || tokens.has("heavy_band") ? "machine_setting" : "bodyweight");
@@ -93,7 +96,7 @@ export function publishResearch(rows: ResearchRecord[], exclude: Set<string>): E
     const fns = fnsFor(r);
     const id = r.id.replace(/^research-/, "");
     const contraction = r.contractionTypeHint as ExerciseVariant["contraction"];
-    const unilateral = /(single-leg|split|lunge|step-|kickstand|rear-foot|one-arm|single-arm|suitcase|bounds)/.test(id);
+    const unilateral = /(single-leg|split|lunge|step-|kickstand|rear-foot|one-arm|single-arm|suitcase|bounds)/.test(id) || (r.module === "dynamic_mobility" && /(half-kneeling|swing|open-book|quadruped|adductor-rock|knee-hug|quadriceps|articular|world|straight-leg|ankle-rock|hip-switch)/.test(id));
     const advanced = r.skillDemand === "advanced";
     out.push({
       id: r.id, version: 1, canonicalId: r.variantOf ?? r.id, nameEn: r.nameEn, namePl: r.namePl, family: r.family,

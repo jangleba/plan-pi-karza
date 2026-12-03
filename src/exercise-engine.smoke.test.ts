@@ -26,8 +26,9 @@ const render = () => act(async () => root.render(createElement(SessionSheet, { d
 it("sesja siłowa przechodzi przez silnik: pominięcia z powodem, odblokowanie i zmiana zapisują stan", async () => {
   await render();
   const text = () => document.body.textContent ?? "";
-  expect(text()).not.toContain("Hang power clean"); // wymaga nadzoru – nie trafia do planu 16-latka
-  expect(text()).toContain("Przysiad z masą ciała"); // najbliższy dopuszczony wariant funkcji „siła nóg”
+  expect(text()).not.toContain("Hang Power Clean"); // wymaga nadzoru – nie trafia do planu 16-latka
+  expect(text()).toContain("Goblet Squat"); // ruch niskiego ryzyka jest w planie z prośbą o potwierdzenie
+  expect(text()).toContain("do potwierdzenia");
   await click("Pominięte:");
   expect(text()).toContain("wymaga bieżącego nadzoru");
   await click("Potwierdzam, że to umiem");
@@ -62,7 +63,22 @@ it("cel „masa mięśniowa” poza sezonem daje szablon hipertrofii z ćwiczeni
   const d = { ...day, date: "2026-11-25" };
   await act(async () => root.render(createElement(SessionSheet, { day: d, checkIn, checkedIn: true, weekInCycle: 3, level: "intermediate", position: "pomocnik", hasGym: false, equipment: ["bodyweight"], age: 20, season: "offseason", goal: "hypertrophy", onClose: () => {} })));
   const text = document.body.textContent ?? "";
-  expect(text).toMatch(/Masa mięśniowa/);
-  await click("Umiem to i mam sprzęt");
+  expect(text).toMatch(/Hypertrophy/);
   expect(document.body.textContent).toMatch(/7–12/);
+});
+
+it("potwierdzenie umiejętności jest przy samym ćwiczeniu (Zmień), a sprzęt w profilu – bez banera „pokaż pełną sesję”", async () => {
+  await render();
+  expect(document.body.textContent).not.toContain("pokaż pełną sesję");
+  const soft = [...document.body.querySelectorAll('[aria-label^="Zmień:"]')].find((b) => b.closest("div")?.parentElement?.textContent?.includes("do potwierdzenia")) as HTMLButtonElement;
+  expect(soft).toBeTruthy();
+  await act(async () => soft.click());
+  await click("Umiem to ćwiczenie");
+  expect(Object.values(loadExerciseState().competences).some((c) => c.source === "self_assessed")).toBe(true);
+  const { ProfileSheet } = await import("./ProfileSheet");
+  await act(async () => root.unmount());
+  root = createRoot(host);
+  await act(async () => root.render(createElement(ProfileSheet, { profile: { name: "Kuba" } as never, onClose: () => {}, onSettings: () => {} })));
+  await click("Hantle");
+  expect(loadExerciseState().declared.equipment).toContain("dumbbells");
 });

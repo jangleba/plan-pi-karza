@@ -77,6 +77,10 @@ export function prescribe(v: ExerciseVariant, role: Role, phase: RxPhase, o: RxO
       return { type: "conditioning", workS: aerobic ? 1200 : rsa ? 6 : 30, restWorkS: aerobic ? 0 : rsa ? 24 : 30, intervals: aerobic ? 1 : rsa ? 6 : 8, intensityBasis: "perceived", sets: rsa ? 2 : 1 };
     }
     default: {
+      if (has("mobility_ankle", "mobility_hip", "mobility_walk", "mobility_whole", "mobility_thoracic", "mobility_shoulder")) {
+        const r = v.functions.includes("mobility_shoulder") || v.functions.includes("mobility_thoracic") ? 6 : 8;
+        return { type: "strength", reps: r, sets: 1, perSide, load: { convention: "bodyweight" }, restS: 0 };
+      }
       const metres = v.unit === "metres";
       if (metres) return { type: "strength", reps: 1, sets: sets(3), perSide, load: { convention: v.loadConvention }, restS: 60, text: "20 m" };
       if (o.hyp) {

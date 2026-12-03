@@ -82,3 +82,46 @@ export function pickStrengthTemplate(i: PickInput): { template: SessionTemplate;
   return base;
 }
 export const GOAL_TEMPLATES = [HYP_LOWER, HYP_UPPER, MAINTENANCE, RETURN_BREAK];
+
+/* ---------- rozgrzewka z mobilności dynamicznej i aktywacja przed meczem ---------- */
+const W = (ids: string[]): Item => it(`research-${ids[0]}`, 1, "8", { prefer: ids.slice(1).map((x) => `research-${x}`) });
+const WARM_LOWER: Item[] = [
+  W(["half-kneeling-hip-flexor-rock", "adductor-rock-back", "90-90-hip-switch"]),
+  W(["knee-to-wall-ankle-rock"]),
+  W(["squat-to-stand", "lateral-squat-weight-shift"]),
+  W(["walking-lunge-with-rotation", "world-s-greatest-stretch-flow", "inchworm"]),
+];
+const WARM_UPPER: Item[] = [
+  W(["side-lying-open-book", "quadruped-thoracic-rotation"]),
+  W(["wall-slide", "scapular-push-up"]),
+  W(["shoulder-controlled-articular-rotation"]),
+  W(["inchworm", "world-s-greatest-stretch-flow"]),
+];
+const WARM_SPRINT: Item[] = [
+  W(["knee-to-wall-ankle-rock"]),
+  W(["forward-backward-leg-swing", "side-to-side-leg-swing"]),
+  W(["walking-knee-hug", "walking-quadriceps-pull"]),
+  W(["walking-lunge-with-rotation", "hip-controlled-articular-rotation"]),
+];
+
+/** Rozgrzewka dobrana do dnia: sprint, góra ciała (hipertrofia góry, dzień po meczu), pełna siła = dół + klatka piersiowa/barki. */
+export function warmupItems(t: SessionTemplate, variant?: SessionVariant): Item[] {
+  if (t.module === "sprint") return WARM_SPRINT;
+  if (t.id.startsWith("hyp-upper") || variant === "upper") return WARM_UPPER;
+  if (t.id.startsWith("hyp-lower") || t.id.startsWith("strength-return")) return WARM_LOWER;
+  return [...WARM_LOWER.slice(0, 3), WARM_UPPER[0]!];
+}
+export function withWarmup(t: SessionTemplate, variant?: SessionVariant): SessionTemplate {
+  if (t.blocks[0]?.title === "Warm-up") return t;
+  return { ...t, blocks: [{ title: "Warm-up", items: warmupItems(t, variant) }, ...t.blocks] };
+}
+
+/** Aktywacja przed meczem (MD-1): krótka mobilność + sprężystość + lekkie przyspieszenia. */
+export const MATCH_ACTIVATION: SessionTemplate = {
+  id: "match-activation", name: "Match Activation", module: "sprint", phase: "sprint",
+  blocks: [
+    { title: "Warm-up", items: [...WARM_LOWER.slice(0, 2), WARM_UPPER[3]!] },
+    { title: "Activation", items: [it("pogo-jumps", 2, "6", { prefer: ["research-bilateral-pogo-jump"] }), it("research-a-skip", 2, "20 m", { prefer: ["research-a-march", "skip-przejscia"] })] },
+    { title: "Light speed", items: [it("research-rolling-start-acceleration", 2, "15 m", { prefer: ["research-progressive-build-up-run", "sprint-30"] })] },
+  ],
+};

@@ -14,3 +14,5 @@ export * from "./measure";
 export { RESEARCH, CANDIDATES, SOURCES, catalogReport, validateCatalog, sourcesForTags } from "./catalog";
 export * from "./templates";
 export * from "./gear";
+export * from "./names";
+export * from "./running";

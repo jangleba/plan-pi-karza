@@ -55,7 +55,7 @@ export function previewExerciseChange(session: GeneratedSession, op: Operation, 
     const slot: Slot = { id: `added/${v.id}`, fn: v.functions[0] ?? "unknown", role, preferred: [v.id], blockTitle: "Dodatkowe" };
     const itemId = `${session.date}:${slot.id}`;
     const selId = `sel:${itemId}`;
-    const item: PlannedItem = { itemId, slot, variantId: v.id, variantVersion: v.version, rx: prescribe(v, role, phase), selectionId: selId };
+    const item: PlannedItem = { itemId, slot, variantId: v.id, variantVersion: v.version, rx: prescribe(v, role, phase), selectionId: selId, ...(q.soft?.length ? { soft: q.soft } : {}) };
     const blocks = [...session.blocks];
     const bi = op.blockIndex !== undefined && blocks[op.blockIndex] ? op.blockIndex : -1;
     if (bi >= 0) blocks[bi] = { ...blocks[bi]!, items: [...blocks[bi]!.items, item] };
@@ -101,7 +101,7 @@ export function previewExerciseChange(session: GeneratedSession, op: Operation, 
   const requiresAck = scope !== undefined && scope !== "equivalent_for_slot";
   const slot: Slot = scope === "equivalent_for_slot" || op.kind === "changeVariant" ? cur.slot : { ...cur.slot, fn: to.functions[0] ?? cur.slot.fn };
   const selId = `sel:${cur.itemId}`;
-  const item: PlannedItem = { ...cur, slot, variantId: to.id, variantVersion: to.version, rx: prescribe(to, cur.slot.role, phase), note: undefined, selectionId: selId };
+  const item: PlannedItem = { ...cur, slot, variantId: to.id, variantVersion: to.version, rx: prescribe(to, cur.slot.role, phase), note: undefined, selectionId: selId, soft: q.soft?.length ? q.soft : undefined };
   const result: GeneratedSession = {
     ...mapItems(session, (i) => (i.itemId === cur.itemId ? item : i)),
     selections: { ...session.selections, [selId]: note(session, selId, "user_choice", "Zmienione przez Ciebie.", to.id, slot, cur.itemId) },

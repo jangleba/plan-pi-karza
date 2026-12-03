@@ -1,15 +1,16 @@
-import { EXERCISES } from "../engine";
+import { VARIANTS, descriptionPl, displayName } from "../engine";
 import { Sheet } from "../Sheet";
 import { ExerciseAnim } from "./ExerciseAnim";
 import { INFO, tempoParts } from "./info";
 
 /** Karta ćwiczenia (wysuwana od dołu): animacja, tempo, 3 wskazówki. */
 export function ExerciseSheet({ id, note, onClose }: { id: string; note?: string; onClose: () => void }) {
-  const ex = EXERCISES[id];
+  const v = VARIANTS[id];
   const info = INFO[id];
   const tempo = tempoParts(note);
   return (
-    <Sheet title={ex?.name ?? id} onClose={onClose}>
+    <Sheet title={displayName(id)} onClose={onClose}>
+      {descriptionPl(id) && <p className="-mt-1 mb-3 text-sm text-muted">{descriptionPl(id)}</p>}
       {info ? (
         <>
           <div className="h-52 overflow-hidden rounded-2xl bg-canvas">
@@ -32,6 +33,16 @@ export function ExerciseSheet({ id, note, onClose }: { id: string; note?: string
             ))}
           </ul>
           <p className="mt-5 text-xs text-muted">Opis orientacyjny – szczegóły potwierdzi trener.</p>
+        </>
+      ) : v && v.instructionsPl.length > 0 ? (
+        <>
+          {tempo && <div className="mb-3 text-xs text-muted">Tempo <span className="tabular-nums">{tempo.raw}</span></div>}
+          <ul className="flex flex-col gap-2.5">
+            {v.instructionsPl.map((c) => (
+              <li key={c} className="flex gap-2.5 text-[15px] leading-snug"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-ink/70" />{c}</li>
+            ))}
+          </ul>
+          <p className="mt-5 text-xs text-muted">Opis tekstowy (bez animacji) – szczegóły potwierdzi trener.</p>
         </>
       ) : (
         <p className="text-sm text-muted">Opis tego ćwiczenia jest w przygotowaniu.</p>

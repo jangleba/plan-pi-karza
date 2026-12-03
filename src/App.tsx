@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { AgeGate } from "./AgeGate";
 import { Splash } from "./AppBoundary";
 import { Settings } from "./Settings";
+import { ProfileSheet } from "./ProfileSheet";
 import { AgreementGate } from "./legal/LegalUi";
 import { hasCurrentAgreement, resumePendingWithdraw } from "./legal/consent";
 import { useAuthState } from "./lib/session";
@@ -212,6 +213,7 @@ function Main({ scope, email, onLogin, invite, onInviteClose }: { scope: Scope; 
   const [openDay, setOpenDay] = useState<DayPlan | null>(null);
   const [guard, setGuard] = useState<GuardResult>(() => loadGuardedProfile());
   const [settings, setSettings] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [agreed, setAgreed] = useState(() => scope.kind === "guest" || (hasCurrentAgreement("terms") && hasCurrentAgreement("safety")));
 
   // wiek rośnie z czasem; ponowna ocena po powrocie do aplikacji i co pół godziny (zmiana doby, urodziny)
@@ -245,7 +247,7 @@ function Main({ scope, email, onLogin, invite, onInviteClose }: { scope: Scope; 
       <Backdrop />
       <div key={tab} className="bw-tab relative">
       {tab === "start" && (
-        <Start onOpenDay={(d) => { setOpenDay(d); setTab("plan"); window.scrollTo(0, 0); }} profile={profile} checkIn={checkIn} effective={loaded.checkIn} loadNote={loadNote(loaded.summary)} checkedIn={checkedIn} onCheckIn={setCheckIn} onSettings={() => setSettings(true)} />
+        <Start onOpenDay={(d) => { setOpenDay(d); setTab("plan"); window.scrollTo(0, 0); }} profile={profile} checkIn={checkIn} effective={loaded.checkIn} loadNote={loadNote(loaded.summary)} checkedIn={checkedIn} onCheckIn={setCheckIn} onSettings={() => setSettings(true)} onProfile={() => setProfileOpen(true)} />
       )}
       {tab === "plan" && (
         <Home profile={profile} checkIn={loaded.checkIn} checkedIn={checkedIn} initialOpen={openDay} onOpened={() => setOpenDay(null)} onReset={() => {
@@ -266,6 +268,7 @@ function Main({ scope, email, onLogin, invite, onInviteClose }: { scope: Scope; 
       <TabBar tab={tab} onChange={(t) => { setTab(t); window.scrollTo(0, 0); }} />
       <WeekGate profile={profile} />
       {invite && <InviteReceiver invite={invite} age={profile.age} onClose={onInviteClose} />}
+      {profileOpen && <ProfileSheet profile={profile} onClose={() => setProfileOpen(false)} onSettings={() => { setProfileOpen(false); setSettings(true); }} />}
       {settings && <Settings scope={scope} email={email} profile={profile} onClose={() => setSettings(false)} onLogin={onLogin} />}
     </div>
   );

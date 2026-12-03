@@ -97,6 +97,8 @@ export interface Item {
   prefer?: string[];
   /** Hipertrofia: dawka 7–12 powt. blisko upadku, liczona przez silnik (wiek, bezpieczeństwo upadku). */
   hyp?: boolean;
+  /** Ćwiczenie jest w planie, ale zawodnik nie potwierdził jeszcze, że je umie (ruch niskiego ryzyka). */
+  needsConfirm?: boolean;
   exerciseId: string;
   sets: number;
   /** Tekst powtórzeń, np. "3", "30 m", "5 / stronę". */

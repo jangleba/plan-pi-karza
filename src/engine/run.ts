@@ -23,11 +23,15 @@ export interface RunSession {
   blocks: RunBlock[];
   notes: string[];
   isTest: boolean;
+  /** Wariant z puli silnika, z którego powstała sesja (brak = starszy zapis). */
+  variantId?: string;
+  /** Bez pomiaru GPS (rower, wioślarz). */
+  noGps?: boolean;
 }
 
 const LVL = { beginner: 0, intermediate: 1, advanced: 2 } as const;
 
-function block(
+export function masBlock(
   mas: Mas, label: string, percent: number, workS: number, restS: number,
   reps: number, sets = 1, setRestS = 180,
 ): RunBlock {
@@ -69,17 +73,17 @@ export function runSession(mas: Mas, phase: MesoPhase, level: Level, c?: CheckIn
   if (phase === "deload" || strain === "heavy") {
     const min = [20, 25, 30][l]!;
     title = "Bieg ciągły spokojny";
-    blocks = [block(mas, "Bieg ciągły", 65, min * 60, 0, 1)];
+    blocks = [masBlock(mas, "Bieg ciągły", 65, min * 60, 0, 1)];
     if (strain === "heavy") notes.push("Dziś spokojny bieg zamiast interwałów.");
   } else if (phase === "volume") {
     title = "Interwały długie";
     const reps = Math.max(2, [3, 4, 5][l]! + positionRepDelta(position));
-    blocks = [block(mas, "3 min pracy", 90, 180, 120, reps)];
+    blocks = [masBlock(mas, "3 min pracy", 90, 180, 120, reps)];
     notes.push("Rozbieg 10 min, na koniec 5 min truchtu.");
   } else {
     title = "Interwały 15/15";
     const reps = Math.max(4, [8, 10, 12][l]! + positionRepDelta(position));
-    blocks = [block(mas, "15 s pracy / 15 s trucht", 105, 15, 15, reps, 2)];
+    blocks = [masBlock(mas, "15 s pracy / 15 s trucht", 105, 15, 15, reps, 2)];
   }
   if (strain === "light") {
     blocks = blocks.map((b) => ({

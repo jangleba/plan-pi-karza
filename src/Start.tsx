@@ -94,9 +94,9 @@ function Choice({ label, value, onChange }: { label: string; value: 1 | 2 | 3; o
   );
 }
 
-export function Start({ profile, checkIn, effective, loadNote, checkedIn, onCheckIn, onSettings, onOpenDay }: {
+export function Start({ profile, checkIn, effective, loadNote, checkedIn, onCheckIn, onSettings, onProfile, onOpenDay }: {
   profile: Profile; checkIn: CheckIn; /** Check-in po uwzględnieniu własnych jednostek (do pierścienia i opisu). */ effective: CheckIn; loadNote: string | null;
-  checkedIn: boolean; onCheckIn: (c: CheckIn) => void; onSettings: () => void; onOpenDay: (d: DayPlan) => void;
+  checkedIn: boolean; onCheckIn: (c: CheckIn) => void; onSettings: () => void; onProfile?: () => void; onOpenDay: (d: DayPlan) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [safety, setSafety] = useState(false);
@@ -107,7 +107,10 @@ export function Start({ profile, checkIn, effective, loadNote, checkedIn, onChec
     <main className="mx-auto max-w-md px-5 pb-32 pt-14">
       <div className="flex items-start justify-between">
         <p className="text-sm text-muted">{new Date().toLocaleDateString("pl-PL", { weekday: "long", day: "numeric", month: "long" })}</p>
+        <div className="flex items-center gap-1">
+        {onProfile && <button onClick={onProfile} aria-label="Profil i sprzęt" className="flex h-9 w-9 items-center justify-center rounded-full bg-canvas text-sm font-semibold text-ink">{(profile.name?.trim()[0] ?? "?").toUpperCase()}</button>}
         <button onClick={onSettings} aria-label="Ustawienia" className="-mr-2 -mt-2 rounded-full p-2 text-muted"><svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg></button>
+        </div>
       </div>
       <h1 className="mb-6 text-[32px] font-semibold tracking-tight">{profile.name ? `Cześć, ${profile.name}` : "Dziś"}</h1>
 

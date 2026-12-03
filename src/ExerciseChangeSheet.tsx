@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Sheet } from "./Sheet";
-import { VARIANTS, allItems, previewExerciseChange, qualify, selfConfirmable, swapCandidates } from "./engine";
+import { VARIANTS, allItems, displayName, previewExerciseChange, qualify, selfConfirmable, swapCandidates } from "./engine";
 import type { AthleteContext, GeneratedSession, Operation, Unlock } from "./engine";
 
 export type ChangeMode = { kind: "item"; itemId: string } | { kind: "add" } | { kind: "omitted" };
@@ -43,7 +43,7 @@ export function ExerciseChangeSheet({ mode, session, ctx, onApply, onUnlock, onC
         {session.omitted.length === 0 && <p className="text-sm text-muted">Nic nie pominięto.</p>}
         {session.omitted.map((o) => (
           <div key={o.itemId + o.code} className="mb-2 rounded-2xl bg-canvas p-3">
-            <div className="text-sm font-medium">{VARIANTS[o.plannedVariantId]?.namePl ?? o.plannedVariantId}</div>
+            <div className="text-sm font-medium">{displayName(o.plannedVariantId)}</div>
             <div className="text-xs text-muted">{o.messagePl}</div>
             <UnlockButton u={o.unlock} onUnlock={onUnlock} />
           </div>
@@ -56,7 +56,7 @@ export function ExerciseChangeSheet({ mode, session, ctx, onApply, onUnlock, onC
     const inSession = new Set(allItems(session).map((i) => i.variantId));
     const strengthSession = session.module === "strength";
     const rows = Object.values(VARIANTS)
-      .filter((v) => !inSession.has(v.id) && v.movementPatterns.some((p) => (strengthSession ? ["squat", "hinge", "push", "pull", "core", "calf", "hipflexor"] : ["sprint", "cod", "drill"]).includes(p)))
+      .filter((v) => !inSession.has(v.id) && v.movementPatterns.some((p) => (strengthSession ? ["squat", "hinge", "push", "pull", "core", "calf", "hipflexor", "dynamic_mobility"] : ["sprint", "cod", "drill", "dynamic_mobility"]).includes(p)))
       .map((v) => ({ v, q: qualify(v, ctx) }));
     const ok = rows.filter((r) => r.q.ok);
     return (
@@ -65,7 +65,7 @@ export function ExerciseChangeSheet({ mode, session, ctx, onApply, onUnlock, onC
         {msg && <p className="mb-2 rounded-xl border border-hairline bg-canvas px-3 py-2 text-sm">{msg}</p>}
         {ok.length === 0 && <p className="text-sm text-muted">Brak dostępnych ćwiczeń. Sprawdź „Pominięte ćwiczenia”, żeby uzupełnić dane.</p>}
         {ok.map(({ v }) => (
-          <button key={v.id} type="button" onClick={() => run({ kind: "add", variantId: v.id }, false)} className="mb-2 block w-full rounded-2xl bg-canvas p-3 text-left text-sm font-medium">{v.namePl}</button>
+          <button key={v.id} type="button" onClick={() => run({ kind: "add", variantId: v.id }, false)} className="mb-2 block w-full rounded-2xl bg-canvas p-3 text-left text-sm font-medium">{v.nameEn}<span className="block text-xs font-normal text-muted">{v.namePl}</span></button>
         ))}
       </Sheet>
     );
@@ -75,8 +75,14 @@ export function ExerciseChangeSheet({ mode, session, ctx, onApply, onUnlock, onC
   if (!cur) return <Sheet title="Zmień ćwiczenie" onClose={onClose}><p className="text-sm text-muted">Tego ćwiczenia nie ma już w sesji.</p></Sheet>;
   const cands = swapCandidates(session, cur.itemId, ctx);
   return (
-    <Sheet title={VARIANTS[cur.variantId]?.namePl ?? cur.variantId} onClose={onClose}>
+    <Sheet title={displayName(cur.variantId)} onClose={onClose}>
       {msg && <p className="mb-2 rounded-xl border border-hairline bg-canvas px-3 py-2 text-sm">{msg}</p>}
+      {cur.soft?.length ? (
+        <div className="mb-3 rounded-2xl bg-canvas p-3">
+          <p className="text-sm">Nie wiemy, czy umiesz to ćwiczenie. Jeśli tak, potwierdź; jeśli nie, zamień je na inne.</p>
+          <button type="button" onClick={() => { onUnlock({ kind: "competence", tokens: cur.soft!, variantId: cur.variantId }); onClose(); }} className="mt-2 rounded-xl bw-grad px-3 py-1.5 text-sm font-medium">Umiem to ćwiczenie</button>
+        </div>
+      ) : null}
       <h3 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted">Zamień na</h3>
       {cands.length === 0 && <p className="mb-2 text-sm text-muted">Brak zatwierdzonych zamienników. Możesz usunąć ćwiczenie albo zostawić je w planie.</p>}
       {cands.map(({ relation, variant, q }) => {
@@ -84,8 +90,9 @@ export function ExerciseChangeSheet({ mode, session, ctx, onApply, onUnlock, onC
         const prev = q.ok ? previewExerciseChange(session, op, ctx) : null;
         return (
           <div key={variant.id} className="mb-2 rounded-2xl bg-canvas p-3">
-            <div className="text-sm font-medium">{variant.namePl}</div>
-            <div className="text-xs text-muted">{SCOPE[relation.scope]} · {relation.rationalePl}</div>
+            <div className="text-sm font-medium">{variant.nameEn}</div>
+            <div className="text-xs text-muted">{variant.namePl}</div>
+            <div className="text-xs text-muted">{SCOPE[relation.scope]} · {relation.status === "derived" ? "propozycja do przeglądu trenera" : relation.rationalePl}</div>
             {!q.ok && <><div className="mt-1 text-xs text-muted">{q.messagePl}</div><UnlockButton u={q.unlock} onUnlock={onUnlock} /></>}
             {prev && !prev.ok && <div className="mt-1 text-xs text-muted">{prev.reasons[0]?.messagePl}</div>}
             {prev?.ok && (
