@@ -423,3 +423,27 @@ describe("cele, sezon, zmęczenie i sprzęt", () => {
     expect(derived.some((s) => s.from === "nordic-curl" && s.to === "sl-rdl-bw")).toBe(false);
   });
 });
+
+describe("nazwy i słownictwo", () => {
+  it("każde ćwiczenie ma nazwę angielską (bez polskich znaków) i polski opis; sesje mają angielskie nazwy", async () => {
+    const { sessionName } = await import("./names");
+    for (const v of Object.values(VARIANTS)) {
+      expect(v.nameEn, v.id).toMatch(/^[\x20-\x7E°–]+$/);
+      expect(v.nameEn, v.id).not.toMatch(/[ąćęłńóśźż]/i);
+      expect(v.namePl.length, v.id).toBeGreaterThan(2);
+    }
+    for (const t of [...TEMPLATES, ...GOAL_TEMPLATES]) expect(sessionName(t.id, t.name).en, t.id).toMatch(/^[\x20-\x7E–+]+$/);
+  });
+});
+
+describe("ćwiczenia z puli silnika w zapisie kg i progresji", () => {
+  it("nowe ćwiczenia z ciężarem są obsługiwane jak te z notatek trenera", async () => {
+    const { suggestNext, isLoaded } = await import("../progress");
+    expect(isLoaded("ext-dumbbell-lateral-raise")).toBe(true);
+    expect(isLoaded("research-push-up")).toBe(false);
+    const s = suggestNext("ext-dumbbell-lateral-raise", 8, "none", false, "all");
+    expect(s?.options).toContain("raise");
+    expect(s!.to - s!.from).toBe(1.25); // górna część ciała: mały krok
+    expect(suggestNext("ext-dumbbell-lateral-raise", 8, "none", false, "partial")?.options).not.toContain("raise");
+  });
+});

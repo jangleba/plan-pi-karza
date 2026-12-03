@@ -1,4 +1,4 @@
-import { EXERCISES, choiceNote, estimatedRM } from "./engine";
+import { EXERCISES, choiceNote, displayName, estimatedRM, isLoaded } from "./engine";
 import type { Block, WeightLog } from "./engine";
 
 const LETTERS = ["a", "b", "c", "d"];
@@ -49,7 +49,7 @@ export function SessionBlocks({ blocks, mode, log, weights, onWeight, onOpen, on
                     <button type="button" onClick={() => onOpen?.(i.exerciseId, i.note)} className="flex min-w-0 flex-1 items-start gap-2.5 text-left">
                       {many && <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-hairline/80 text-[11px] font-medium text-muted">{LETTERS[ii]}</span>}
                       <span className="min-w-0">
-                        <span className="block text-sm font-medium">{e?.name ?? i.exerciseId}</span>
+                        <span className="block text-sm font-medium">{displayName(i.exerciseId)}</span>
                         <span className="block text-xs text-muted">
                           {i.sets} × {i.reps}
                           {i.pctRM ? ` · ${i.pctRM[0]}–${i.pctRM[1]}% maks.${target ? ` (≈ ${target} kg, orientacyjnie)` : ""}` : ""}
@@ -59,9 +59,9 @@ export function SessionBlocks({ blocks, mode, log, weights, onWeight, onOpen, on
                       </span>
                     </button>
                     {i.id && onChange && (
-                      <button type="button" onClick={() => onChange(i.id!)} className="shrink-0 rounded-lg bg-card px-2 py-1.5 text-xs text-muted" aria-label={`Zmień: ${e?.name ?? i.exerciseId}`}>Zmień</button>
+                      <button type="button" onClick={() => onChange(i.id!)} className="shrink-0 rounded-lg bg-card px-2 py-1.5 text-xs text-muted" aria-label={`Zmień: ${displayName(i.exerciseId)}`}>Zmień</button>
                     )}
-                    {e?.loaded && (
+                    {isLoaded(i.exerciseId) && (
                       <input
                         inputMode="decimal"
                         placeholder={placeholder}

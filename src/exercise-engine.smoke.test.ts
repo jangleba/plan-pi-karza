@@ -26,8 +26,8 @@ const render = () => act(async () => root.render(createElement(SessionSheet, { d
 it("sesja siłowa przechodzi przez silnik: pominięcia z powodem, odblokowanie i zmiana zapisują stan", async () => {
   await render();
   const text = () => document.body.textContent ?? "";
-  expect(text()).not.toContain("Hang power clean"); // wymaga nadzoru – nie trafia do planu 16-latka
-  expect(text()).toContain("Przysiad z masą ciała"); // najbliższy dopuszczony wariant funkcji „siła nóg”
+  expect(text()).not.toContain("Hang Power Clean"); // wymaga nadzoru – nie trafia do planu 16-latka
+  expect(text()).toContain("Bodyweight Squat"); // najbliższy dopuszczony wariant funkcji „siła nóg”
   await click("Pominięte:");
   expect(text()).toContain("wymaga bieżącego nadzoru");
   await click("Potwierdzam, że to umiem");
@@ -62,7 +62,7 @@ it("cel „masa mięśniowa” poza sezonem daje szablon hipertrofii z ćwiczeni
   const d = { ...day, date: "2026-11-25" };
   await act(async () => root.render(createElement(SessionSheet, { day: d, checkIn, checkedIn: true, weekInCycle: 3, level: "intermediate", position: "pomocnik", hasGym: false, equipment: ["bodyweight"], age: 20, season: "offseason", goal: "hypertrophy", onClose: () => {} })));
   const text = document.body.textContent ?? "";
-  expect(text).toMatch(/Masa mięśniowa/);
+  expect(text).toMatch(/Hypertrophy/);
   await click("Umiem to i mam sprzęt");
   expect(document.body.textContent).toMatch(/7–12/);
 });

@@ -68,9 +68,9 @@ export function chooseVariant(ctx: AthleteContext, slot: Slot, elig: Eligibility
   const prefer = (v: ExerciseVariant) => (ctx.prefs[v.id]?.mode === "prefer" ? 0 : 1);
   const tie = (v: ExerciseVariant) => fnv(`${ctx.seed}|${rotationIndex(ctx)}|${slot.id}|${v.id}`);
   const rotating = !slot.ladder && ((ROTATION_POLICY.rotatingRoles as readonly string[]).includes(slot.role) || !!slot.rotate);
-  // różnorodność poza sezonem: także inne dopuszczone ćwiczenia tej funkcji, nie cięższe niż pierwszy wybór; w sezonie tylko preferowane
-  const cap = VARIANTS[slot.preferred[0] ?? ""]?.cns ?? 3;
-  const top = pool.filter((v) => slot.preferred.includes(v.id) || (ctx.season !== "inseason" && v.cns <= cap && v.roles.some((r) => r === slot.role || r === "accessory")));
+  // rotacja tylko wśród wybranych (kuratorowanych) preferencji miejsca – nie wśród całej puli, żeby nie trafiały tu np. pompki przy ścianie
+  const curated = slot.preferred.slice(0, 4);
+  const top = pool.filter((v) => curated.includes(v.id));
   if (rotating && top.length > 1) {
     const sorted = [...top].sort((a, b) => prefer(a) - prefer(b) || tie(a) - tie(b) || a.id.localeCompare(b.id));
     const v = sorted[0]!;
@@ -135,7 +135,6 @@ export function generateSession(ctx: AthleteContext, template: SessionTemplate, 
     if (items.length) blocks.push({ title: b.title, items });
   });
   const notes: string[] = [];
-  if (omitted.length) notes.push(`Sesja ma ${blocks.reduce((a, b) => a + b.items.length, 0)} z ${template.blocks.reduce((a, b) => a + b.items.length, 0)} ćwiczeń z planu trenera – reszty nie możemy dziś bezpiecznie dobrać. W „Pominiętych” potwierdzisz, co umiesz i jaki masz sprzęt.`);
   return { id: `${opts.date}:${template.id}`, date: opts.date, templateId: template.id, module: template.module, version: 1, blocks, omitted, selections, notes, requiredFns: [...requiredFns] };
 }
 

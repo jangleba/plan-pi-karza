@@ -79,7 +79,7 @@ export function qualify(v: ExerciseVariant, ctx: AthleteContext, opts: { ignoreP
   }
   const miss = missingPrerequisites(v, ctx);
   if (miss.length)
-    return { ok: false, code: "missing_prerequisite", missing: miss, messagePl: "Nie potwierdzono, że opanowałeś(-aś) wymagane elementy.", unlock: { kind: "competence", tokens: miss, variantId: v.id } };
+    return { ok: false, code: "missing_prerequisite", missing: miss, messagePl: "Nie potwierdzono opanowania wymaganych elementów.", unlock: { kind: "competence", tokens: miss, variantId: v.id } };
   if (v.familiarityRequired && !ctx.familiarVariants.includes(v.id))
     return { ok: false, code: "familiarity_required", messagePl: "Najpierw wykonaj łatwiejszy wariant tego ruchu." };
   if (ctx.sessionVariant === "upper" && v.lowerBody)

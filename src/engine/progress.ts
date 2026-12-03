@@ -1,4 +1,8 @@
 import { EXERCISES } from "./library";
+import { VARIANTS } from "./exercise/variants";
+
+/** Czy zawodnik wpisuje kg (ćwiczenia z notatek trenera i z puli silnika). */
+export const isLoaded = (id: string): boolean => VARIANTS[id]?.loaded ?? EXERCISES[id]?.loaded ?? false;
 import type { Strain } from "./adapt";
 import { scoped } from "../lib/store";
 
@@ -51,8 +55,8 @@ export interface Suggestion {
 
 /** Krok zmiany ciężaru (konwencja aplikacji, nie wynik badań): góra 1,25 kg, reszta 2,5% (min. 1,25 kg). */
 export function stepFor(exerciseId: string, kg: number): number {
-  const e = EXERCISES[exerciseId];
-  const upper = e?.pattern === "push" || e?.pattern === "pull";
+  const v = VARIANTS[exerciseId];
+  const upper = v ? v.family === "push" || v.family === "pull" || v.primaryGoal === "scapular_strength" || v.family === "arms" || v.family === "shoulder" : false;
   return upper ? 1.25 : Math.max(1.25, roundTo(kg * 0.025));
 }
 
@@ -65,8 +69,7 @@ export function stepFor(exerciseId: string, kg: number): number {
 export function suggestNext(
   exerciseId: string, kg: number, strain: Strain, deload: boolean, completion?: Completion,
 ): Suggestion | null {
-  const e = EXERCISES[exerciseId];
-  if (!e || !e.loaded || kg <= 0) return null;
+  if (!isLoaded(exerciseId) || kg <= 0) return null;
   const step = stepFor(exerciseId, kg);
   const lowerTo = kg - step > 0 ? roundTo(kg - step) : undefined;
   const stay = (text: string): Suggestion => ({ exerciseId, from: kg, to: kg, text, options: ["stay", "lower", "swap", "skip"], ...(lowerTo ? { lowerTo } : {}) });
