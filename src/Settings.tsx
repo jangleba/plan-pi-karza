@@ -11,6 +11,7 @@ import { loadConsent, setHealthSync, type ConsentState } from "./legal/consent";
 import { CONTRACT_VERSION, CURRENT, OPERATOR_LABEL, legalReadiness, mayCreateAccounts, type DocKind } from "./legal/config";
 import { COMMERCE, purchaseAvailable } from "./legal/commerce";
 import { LICENSES } from "./legal/licenses";
+import { GearPicker } from "./GearPicker";
 import { DraftBanner, LegalLinks, LegalSheet } from "./legal/LegalUi";
 
 const card = "mb-4 rounded-3xl border border-hairline bg-card p-5";
@@ -100,6 +101,11 @@ export function Settings({ scope, email, profile, onClose, onLogin }: { scope: S
   return (
     <Sheet title="Ustawienia" onClose={onClose}>
       <DraftBanner />
+      <section className={card}>
+        <h3 className={h}>Sprzęt do ćwiczeń</h3>
+        <p className="mb-3 text-sm text-muted">Zaznacz, co masz – dobierzemy ćwiczenia z gumami, hantlami i innym sprzętem. Niczego nie zakładamy za Ciebie.</p>
+        <GearPicker />
+      </section>
       <section className={card}>
         <h3 className={h}>Konto</h3>
         <p className="mb-3 text-[15px]">{user ? <>Zalogowano: <b>{email ?? "konto"}</b></> : "Tryb gościa – dane tylko na tym urządzeniu."}</p>
