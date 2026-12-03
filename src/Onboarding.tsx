@@ -7,6 +7,7 @@ import { scoped } from "./lib/store";
 import { saveHeight } from "./lib/private";
 import { DRAFT_KEY, LAST_STEP, buildProfile, initialAnswers, restoreDraft, WEEKDAY_SHORT, nextDayState, understood, validateStep, type Answers, type DayState } from "./onboarding/answers";
 import { PRIMARY, SECONDARY, STEP_TONES, toneVars } from "./onboarding/tones";
+import { GearPicker } from "./GearPicker";
 import { BUTTON, DAY_LABEL, EQUIPMENT, GOALS, INTRO, LABEL, POSITIONS, PREVIEW, SEASONS, STEP_HINT, STEP_TITLE, dayHelp, yearsText } from "./onboarding/copy";
 
 const range = (a: number, b: number, step = 1) => Array.from({ length: Math.floor((b - a) / step) + 1 }, (_, i) => a + i * step);
@@ -359,6 +360,9 @@ export function Onboarding({ onDone }: { onDone: (p: Profile) => void }) {
                   <Pick key={v} on={a.equipment.includes(v)} onTap={() => set({ equipment: toggle(a.equipment, v) })} className="rounded-2xl px-2 py-3 text-[14px] font-medium">{t}</Pick>
                 ))}
               </div>
+            </Section>
+            <Section title="Jaki masz sprzęt?" hint="Opcjonalnie: gumy, hantle, drążek i inne. Dzięki temu dobierzemy ćwiczenia, które zrobisz. Zmienisz to później w ustawieniach.">
+              <GearPicker />
             </Section>
           </div>
         )}

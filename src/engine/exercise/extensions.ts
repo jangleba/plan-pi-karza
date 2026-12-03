@@ -1,0 +1,35 @@
+import type { ExerciseVariant, LoadConvention, Role } from "./types";
+
+/**
+ * Ćwiczenia BallWise spoza katalogu badawczego: gumy i hantle do hipertrofii oraz uzupełnień (brakowało ich w katalogu).
+ * Źródło: praktyka trenerska (`coaching_practice`), nie badanie wariantu. Do przeglądu trenera; karty tekstowe.
+ */
+interface E { id: string; en: string; pl: string; fn: string[]; fam: string; goal: string; eq: string[]; pre: string[]; cues: string[]; conv?: LoadConvention; lower?: boolean; lat?: ExerciseVariant["laterality"]; unit?: ExerciseVariant["unit"]; roles?: Role[] }
+const BAND = ["band", "secure_anchor"];
+const E_LIST: E[] = [
+  { id: "ext-banded-squat", en: "Banded Squat", pl: "Przysiad z gumą", fn: ["squat_main"], fam: "squat", goal: "strength_squat", eq: ["band"], pre: ["learned_squat_pattern", "learned_band_setup"], cues: ["Guma pod stopami i na barkach", "Kolana w linii stóp, plecy proste", "Wstajesz przeciw rosnącemu oporowi"], lower: true },
+  { id: "ext-banded-glute-bridge", en: "Banded Glute Bridge", pl: "Most biodrowy z gumą nad kolanami", fn: ["hip_ext"], fam: "hip_extension", goal: "strength_hinge", eq: ["light_band"], pre: ["controlled_pelvis_in_bridge", "learned_band_setup"], cues: ["Mini guma tuż nad kolanami", "Kolana lekko na zewnątrz", "Biodra wysoko, żebra w dół"], lower: true },
+  { id: "ext-banded-hip-thrust", en: "Banded Hip Thrust", pl: "Hip thrust z gumą", fn: ["hip_ext"], fam: "hip_extension", goal: "strength_hinge", eq: ["bench", "band"], pre: ["learned_hip_thrust_setup", "learned_band_setup"], cues: ["Łopatki na ławce, guma na biodrach", "Prostujesz biodra przeciw gumie", "Na górze napinasz pośladki"], lower: true },
+  { id: "ext-banded-lateral-walk", en: "Banded Lateral Walk", pl: "Kroki w bok z gumą", fn: ["abductor"], fam: "hip_abduction", goal: "hip_abductor_strength", eq: ["light_band"], pre: ["controlled_lateral_weight_shift", "learned_band_setup"], cues: ["Mini guma nad kolanami lub przy kostkach", "Pół-przysiad, kroki w bok", "Guma cały czas napięta"], lower: true, unit: "metres", roles: ["accessory", "preparation"] },
+  { id: "ext-banded-romanian-deadlift", en: "Banded Romanian Deadlift", pl: "Rumuński martwy ciąg z gumą", fn: ["hip_hinge"], fam: "hinge", goal: "strength_hinge", eq: ["band"], pre: ["learned_hip_hinge", "learned_band_setup"], cues: ["Guma pod stopami, ręce z gumą przy udach", "Biodra do tyłu, plecy płaskie", "Wracasz mocnym wyprostem bioder"], lower: true },
+  { id: "ext-banded-leg-curl", en: "Banded Leg Curl", pl: "Uginanie nóg z gumą", fn: ["knee_flex"], fam: "knee_flexion", goal: "knee_flexor_strength", eq: BAND, pre: ["learned_band_setup", "controlled_pelvis"], cues: ["Guma zamocowana nisko, leżysz przodem", "Uginasz nogi bez unoszenia bioder", "Wracasz wolno"], lower: true },
+  { id: "ext-banded-row", en: "Banded Row", pl: "Wiosłowanie z gumą", fn: ["pull_row"], fam: "pull", goal: "strength_pull", eq: BAND, pre: ["learned_band_setup", "controlled_trunk"], cues: ["Guma zamocowana na wysokości klatki", "Ciągniesz łokcie do tyłu", "Ściągasz łopatki"] },
+  { id: "ext-banded-lat-pulldown", en: "Banded Lat Pulldown", pl: "Ściąganie gumy z góry", fn: ["pull_vertical"], fam: "pull", goal: "strength_pull", eq: BAND, pre: ["learned_band_setup"], cues: ["Guma zamocowana wysoko", "Ściągasz łokcie do boków", "Wracasz powoli"] },
+  { id: "ext-banded-chest-press", en: "Banded Chest Press", pl: "Wyciskanie z gumą", fn: ["push_main"], fam: "push", goal: "strength_push", eq: BAND, pre: ["learned_band_setup", "controlled_trunk"], cues: ["Guma za plecami, zamocowana z tyłu", "Wyciskasz przed siebie", "Tułów stabilnie"] },
+  { id: "ext-banded-face-pull", en: "Banded Face Pull", pl: "Przyciąganie gumy do twarzy", fn: ["scapular"], fam: "pull", goal: "scapular_strength", eq: BAND, pre: ["learned_band_setup", "controlled_shoulder_motion"], cues: ["Guma na wysokości twarzy", "Łokcie wysoko, dłonie na zewnątrz", "Ściągasz łopatki"], roles: ["accessory"] },
+  { id: "ext-banded-biceps-curl", en: "Banded Biceps Curl", pl: "Uginanie ramion z gumą", fn: ["biceps"], fam: "arms", goal: "elbow_flexor_strength", eq: ["band"], pre: ["learned_band_setup"], cues: ["Guma pod stopami", "Łokcie przy tułowiu", "Opuszczasz powoli"], roles: ["accessory"] },
+  { id: "ext-banded-triceps-pushdown", en: "Banded Triceps Pushdown", pl: "Prostowanie ramion z gumą", fn: ["triceps"], fam: "arms", goal: "elbow_extensor_strength", eq: BAND, pre: ["learned_band_setup"], cues: ["Guma zamocowana wysoko", "Łokcie przy tułowiu", "Prostujesz ramiona do końca"], roles: ["accessory"] },
+  { id: "ext-dumbbell-lateral-raise", en: "Dumbbell Lateral Raise", pl: "Unoszenie hantli w bok", fn: ["delts"], fam: "shoulder", goal: "shoulder_strength", eq: ["dumbbells"], pre: ["controlled_shoulder_motion"], conv: "per_dumbbell_kg", cues: ["Lekkie hantle, łokcie lekko ugięte", "Unosisz do wysokości barków", "Opuszczasz kontrolowanie"], roles: ["accessory"] },
+  { id: "ext-dumbbell-biceps-curl", en: "Dumbbell Biceps Curl", pl: "Uginanie ramion z hantlami", fn: ["biceps"], fam: "arms", goal: "elbow_flexor_strength", eq: ["dumbbells"], pre: [], conv: "per_dumbbell_kg", cues: ["Łokcie przy tułowiu", "Bez bujania tułowiem", "Opuszczasz powoli"], roles: ["accessory"] },
+  { id: "ext-dumbbell-triceps-extension", en: "Dumbbell Overhead Triceps Extension", pl: "Wyprost ramion z hantlem nad głową", fn: ["triceps"], fam: "arms", goal: "elbow_extensor_strength", eq: ["dumbbell"], pre: ["controlled_overhead_reach"], conv: "total_kg", cues: ["Hantel oburącz nad głową", "Łokcie wąsko, nieruchomo", "Opuszczasz za głowę kontrolowanie"], roles: ["accessory"] },
+  { id: "ext-dumbbell-reverse-fly", en: "Dumbbell Reverse Fly", pl: "Odwrotne rozpiętki z hantlami", fn: ["scapular", "delts"], fam: "pull", goal: "scapular_strength", eq: ["dumbbells"], pre: ["controlled_shoulder_motion", "controlled_trunk"], conv: "per_dumbbell_kg", cues: ["Pochylony tułów, plecy płaskie", "Unosisz ramiona na boki", "Ściągasz łopatki"], roles: ["accessory"] },
+];
+
+export const EXTENSIONS: ExerciseVariant[] = E_LIST.map((e) => ({
+  id: e.id, version: 1, canonicalId: e.id, nameEn: e.en, namePl: e.pl, family: e.fam, movementPatterns: [e.fam], jointActions: [],
+  primaryGoal: e.goal, secondaryGoals: [], functions: e.fn, roles: e.roles ?? ["main_stimulus", "accessory"], contraction: "dynamic", laterality: e.lat ?? "bilateral",
+  minimumAge: 16, setupOptions: [{ equipmentAllOf: e.eq, environmentAllOf: [], people: [] }], prerequisites: e.pre, supervision: "standard", familiarityRequired: false,
+  allowedPrescriptionTypes: ["strength"], contentStatus: "complete", reviewStatus: "reviewed", instructionsPl: e.cues,
+  evidence: [{ sourceId: "BALLWISE_PRACTICE", scope: "coaching_practice", limitations: ["Praktyka trenerska; brak badania tego wariantu."] }],
+  cns: 1, loaded: !!e.conv, loadConvention: e.conv ?? (e.eq.some((t) => t.includes("band")) ? "machine_setting" : "bodyweight"), failureSafe: true, lowerBody: !!e.lower, unit: e.unit ?? "reps",
+}));
