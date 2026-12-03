@@ -441,9 +441,9 @@ describe("ćwiczenia z puli silnika w zapisie kg i progresji", () => {
     const { suggestNext, isLoaded } = await import("../progress");
     expect(isLoaded("ext-dumbbell-lateral-raise")).toBe(true);
     expect(isLoaded("research-push-up")).toBe(false);
-    const s = suggestNext("ext-dumbbell-lateral-raise", 8, "none", false, "all");
+    const s = suggestNext("ext-dumbbell-lateral-raise", 7.5, "none", false, "all");
     expect(s?.options).toContain("raise");
     expect(s!.to - s!.from).toBe(1.25); // górna część ciała: mały krok
-    expect(suggestNext("ext-dumbbell-lateral-raise", 8, "none", false, "partial")?.options).not.toContain("raise");
+    expect(suggestNext("ext-dumbbell-lateral-raise", 7.5, "none", false, "partial")?.options).not.toContain("raise");
   });
 });
