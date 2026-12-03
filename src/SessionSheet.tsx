@@ -261,16 +261,15 @@ export function SessionSheet({
             <p className="-mt-2 mb-1 text-sm text-muted">
               {[adapted.sub, found?.deload ? "tydzień rozładowania" : ""].filter(Boolean).join(" · ")}
             </p>
-            {plan && allPlanItems(plan).some((i) => i.soft?.length) && (
+            {plan && (allPlanItems(plan).some((i) => i.soft?.length) || selfConfirmable(plan.omitted.map((o) => o.unlock)).length > 0) && (
               <div className="mt-3 mb-1 rounded-2xl border border-hairline bg-canvas p-3" role="region" aria-label="Do potwierdzenia">
-                <p className="text-sm">Przy części ćwiczeń nie wiemy, czy je umiesz. Zobaczysz je w planie – potwierdź, jeśli tak. Jeśli nie, użyj „Zmień”.</p>
-                <button type="button" onClick={() => updateEx(setCompetences(exState, [...new Set(allPlanItems(plan).flatMap((i) => i.soft ?? []))], "self_assessed", day.date))} className="mt-2 w-full rounded-xl bw-grad py-2.5 text-sm font-medium">Umiem te ćwiczenia</button>
-              </div>
-            )}
-            {plan && selfConfirmable(plan.omitted.map((o) => o.unlock)).length > 0 && (
-              <div className="mt-3 rounded-2xl border border-hairline bg-canvas p-3" role="region" aria-label="Brakujące ćwiczenia">
-                <p className="text-sm"><b>{plan.blocks.reduce((a, b) => a + b.items.length, 0)} z {plan.blocks.reduce((a, b) => a + b.items.length, 0) + plan.omitted.length} ćwiczeń.</b> Resztę ukryliśmy, bo nie wiemy, czy ją umiesz i masz do niej sprzęt. Jeśli tak, potwierdź – nic nie zakładamy za Ciebie.</p>
-                <button type="button" onClick={() => unlock(selfConfirmable(plan.omitted.map((o) => o.unlock)))} className="mt-2 w-full rounded-xl bw-grad py-2.5 text-sm font-medium">Umiem to i mam sprzęt – pokaż pełną sesję</button>
+                <p className="text-sm">
+                  <b>{allPlanItems(plan).length} z {allPlanItems(plan).length + plan.omitted.length} ćwiczeń w planie.</b>{" "}
+                  {allPlanItems(plan).some((i) => i.soft?.length) ? "Przy części nie wiemy, czy je umiesz – potwierdź, jeśli tak, albo użyj „Zmień”. " : ""}
+                  {selfConfirmable(plan.omitted.map((o) => o.unlock)).length > 0 ? "Resztę ukryliśmy, bo brakuje danych o umiejętnościach lub sprzęcie. " : ""}
+                  Nic nie zakładamy za Ciebie.
+                </p>
+                <button type="button" onClick={() => updateEx(applyUnlocks(setCompetences(exState, [...new Set(allPlanItems(plan).flatMap((i) => i.soft ?? []))], "self_assessed", day.date), selfConfirmable(plan.omitted.map((o) => o.unlock)), day.date))} className="mt-2 w-full rounded-xl bw-grad py-2.5 text-sm font-medium">Umiem to i mam sprzęt – pokaż pełną sesję</button>
               </div>
             )}
             {adapted.notes.map((n) => (

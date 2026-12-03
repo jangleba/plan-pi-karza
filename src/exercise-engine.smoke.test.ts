@@ -28,7 +28,7 @@ it("sesja siłowa przechodzi przez silnik: pominięcia z powodem, odblokowanie i
   const text = () => document.body.textContent ?? "";
   expect(text()).not.toContain("Hang Power Clean"); // wymaga nadzoru – nie trafia do planu 16-latka
   expect(text()).toContain("Goblet Squat"); // ruch niskiego ryzyka jest w planie z prośbą o potwierdzenie
-  expect(text()).toContain("Do potwierdzenia");
+  expect(text()).toContain("do potwierdzenia");
   await click("Pominięte:");
   expect(text()).toContain("wymaga bieżącego nadzoru");
   await click("Potwierdzam, że to umiem");

@@ -55,7 +55,7 @@ export function SessionBlocks({ blocks, mode, log, weights, onWeight, onOpen, on
                           {i.pctRM ? ` · ${i.pctRM[0]}–${i.pctRM[1]}% maks.${target ? ` (≈ ${target} kg, orientacyjnie)` : ""}` : ""}
                           {i.note ? ` · ${i.note}` : ""}
                         </span>
-                        {i.needsConfirm && <span className="block text-xs text-ink/80">Do potwierdzenia: czy umiesz to ćwiczenie?</span>}
+                        {i.needsConfirm && <span className="block text-xs text-ink/80">do potwierdzenia</span>}
                         {choiceNote(prev) && <span className="block text-xs text-ink/80">{choiceNote(prev)}</span>}
                       </span>
                     </button>
