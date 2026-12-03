@@ -72,6 +72,7 @@ export const SESSION_NAMES: Record<string, [string, string]> = {
   "hyp-upper": ["Hypertrophy – Upper Body", "Masa mięśniowa, góra ciała"],
   "strength-maintenance": ["Strength – In-Season Maintenance", "Utrzymanie siły w sezonie"],
   "strength-return": ["Strength – Return to Training", "Powrót po przerwie"],
+  "match-activation": ["Match Activation", "Aktywacja przed meczem"],
 };
 export const SESSION_KIND_EN: Record<string, string> = { strength: "Strength", run: "Running", sprint: "Sprint", technique: "Ball Technique", activation: "Activation", recovery: "Recovery" };
 

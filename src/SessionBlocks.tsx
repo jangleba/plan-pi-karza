@@ -26,7 +26,7 @@ export function SessionBlocks({ blocks, mode, log, weights, onWeight, onOpen, on
   return (
     <ol className="mt-4 flex flex-col gap-4">
       {blocks.map((b, bi) => {
-        const hint = blockHint(b.items.length, mode);
+        const hint = blockHint(b.items.length, b.title === "Warm-up" ? "sequence" : mode);
         return (
           <li key={bi}>
             <div className="mb-1.5 flex items-baseline justify-between px-1">

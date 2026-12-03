@@ -16,10 +16,13 @@ import { StimuliTool } from "./tools/Stimuli";
 import { Group, ListRow } from "./ui";
 import { CueTrainer } from "./CueTrainer";
 import { ExerciseChangeSheet, type ChangeMode } from "./ExerciseChangeSheet";
-import { EXERCISES, VARIANTS, RECOVERY, RECOVERY_LIGHT, applyChoice, bodyweightTemplate, drillsFor, DRILL_GROUPS, adaptPlanned, addEvents, allItems as allPlanItems, isLoaded, displayName, sessionName, SESSION_KIND_EN, pickStrengthTemplate, weekLevel, weekLoadTotal, weekStartOf, loadHistory, applyUnlocks, selfConfirmable, applyExerciseChange, buildContext, consumeSkips, declare, ensureMigrated, formatRx, generateSession, loadExerciseState, loadPlanOps, previewExerciseChange, recordExerciseOutcome, replayOps, saveExerciseState, savePlanOps, setCompetences, splitTokens, toBlocks, restSuggested, estimate1RM, firstNumber, loadLog, saveLog, strainOf, suggestNext, masTestSession, mesoPhase, runSession, templateFor } from "./engine";
+import { EXERCISES, VARIANTS, RECOVERY, RECOVERY_LIGHT, applyChoice, bodyweightTemplate, drillsFor, DRILL_GROUPS, adaptPlanned, addEvents, withWarmup, MATCH_ACTIVATION, allItems as allPlanItems, isLoaded, displayName, sessionName, SESSION_KIND_EN, pickStrengthTemplate, weekLevel, weekLoadTotal, weekStartOf, loadHistory, applyUnlocks, selfConfirmable, applyExerciseChange, buildContext, consumeSkips, declare, ensureMigrated, formatRx, generateSession, loadExerciseState, loadPlanOps, previewExerciseChange, recordExerciseOutcome, replayOps, saveExerciseState, savePlanOps, setCompetences, splitTokens, toBlocks, restSuggested, estimate1RM, firstNumber, loadLog, saveLog, strainOf, suggestNext, masTestSession, mesoPhase, runSession, templateFor } from "./engine";
 import type { Equipment, Operation, StoredOp, Unlock, ExerciseState } from "./engine";
 import type { Season, SeasonGoal } from "./engine";
 import type { CheckIn, Drill, DrillGroup, Choice, Completion, DayPlan, HistoryEvent, Level, Mas, Position, Suggestion } from "./engine";
+
+/** Spokojne ruchy na dzień regeneracji (opcjonalne, kolejność stała). */
+const RECOVERY_MOBILITY = ["research-90-90-hip-switch", "research-side-lying-open-book", "research-adductor-rock-back", "research-quadruped-thoracic-rotation"];
 
 interface ConfirmRow { exerciseId: string; kg: number; planned: string; plannedReps: number }
 
@@ -58,12 +61,15 @@ export function SessionSheet({
   const myGroup = group && myDrills.some((d) => d.group === group) ? group : (DRILL_GROUPS.find(([g]) => myDrills.some((d) => d.group === g))?.[0] ?? "dribble");
   const both = !!s && day.isClub;
   const [view, setView] = useState<"own" | "club">(s ? "own" : "club");
-  const module = s?.kind === "strength" || s?.kind === "sprint" ? s.kind : null;
+  const module = s?.kind === "strength" || s?.kind === "sprint" || s?.kind === "activation" ? s.kind : null;
   const found = module
-    ? module === "strength"
-      ? pickStrengthTemplate({ weekInCycle, position, hasGym, level, date: day.date, season, goal, goal2, sessionVariant: s?.variant })
+    ? module === "activation"
+      ? { template: withWarmup(MATCH_ACTIVATION), deload: false }
+    : module === "strength"
+      ? (() => { const p = pickStrengthTemplate({ weekInCycle, position, hasGym, level, date: day.date, season, goal, goal2, sessionVariant: s?.variant }); return { ...p, template: withWarmup(p.template, s?.variant) }; })()
       : (() => {
-          const t = templateFor(module, weekInCycle, position);
+          const t0 = templateFor(module, weekInCycle, position);
+          const t = t0 && { ...t0, template: withWarmup(t0.template) };
           // lekki sprint (dzień przed meczem, przerwa w sezonie) = mniej serii
           return t && s?.variant === "light" ? { ...t, deload: true } : t;
         })()
@@ -266,7 +272,7 @@ export function SessionSheet({
             {adapted.notes.map((n) => (
               <p key={n} className="mt-3 rounded-xl border border-hairline bg-canvas px-3 py-2 text-sm text-muted">{n}</p>
             ))}
-            <SessionBlocks blocks={adapted.blocks} mode={module === "sprint" ? "sequence" : "alternate"} log={log} weights={weights} onWeight={(k, v) => setWeights({ ...weights, [k]: v })} onOpen={(id, note) => setInfo({ id, note })} onChange={(id) => setChangeMode({ kind: "item", itemId: id })} />
+            <SessionBlocks blocks={adapted.blocks} mode={module === "strength" ? "alternate" : "sequence"} log={log} weights={weights} onWeight={(k, v) => setWeights({ ...weights, [k]: v })} onOpen={(id, note) => setInfo({ id, note })} onChange={(id) => setChangeMode({ kind: "item", itemId: id })} />
             <div className="mt-3 grid grid-cols-2 gap-2">
               <button type="button" onClick={() => setChangeMode({ kind: "add" })} className="rounded-xl bg-canvas py-2.5 text-sm">Dodaj ćwiczenie</button>
               {plan && plan.omitted.length > 0 && <button type="button" onClick={() => setChangeMode({ kind: "omitted" })} className="rounded-xl bg-canvas py-2.5 text-sm">Pominięte: {plan.omitted.length}</button>}
@@ -344,6 +350,8 @@ export function SessionSheet({
             <p className="text-sm text-muted">{rec.title} · ok. {rec.minutes} min</p>
             <h3 className="mb-1 mt-4 text-sm font-semibold">Najważniejsze</h3>
             <ul className="list-disc pl-4 text-sm">{rec.foundation.map((x) => <li key={x}>{x}</li>)}</ul>
+            <h3 className="mb-1 mt-4 text-sm font-semibold">Lekka mobilność (opcjonalnie)</h3>
+            <ul className="text-sm">{RECOVERY_MOBILITY.map((id) => <li key={id}><button type="button" onClick={() => setInfo({ id })} className="py-1 text-left text-accent">{displayName(id)}</button></li>)}</ul>
             {rec.optional.length > 0 && (
               <>
                 <h3 className="mb-1 mt-4 text-sm font-semibold">Opcjonalnie</h3>

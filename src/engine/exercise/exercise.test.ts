@@ -61,7 +61,7 @@ describe("katalog badawczy", () => {
   });
   it("kandydaci nie wchodzą do puli produkcyjnej i nie przechodzą kwalifikacji", () => {
     for (const id of Object.keys(CANDIDATES)) expect(VARIANTS[id]).toBeUndefined();
-    expect(Object.keys(CANDIDATES).filter((id) => RESEARCH.find((r) => r.id === id)!.module === "dynamic_mobility")).toHaveLength(20); // mobilność nie weszła do puli
+    expect(Object.keys(CANDIDATES).every((id) => !!RESEARCH.find((r) => r.id === id))).toBe(true);
     expect(qualify(CANDIDATES["research-goblet-squat"]!, fullCtx())).toMatchObject({ ok: false, code: "not_published" });
     const slot = { id: "t", fn: "squat_main", role: "main_stimulus" as const, preferred: ["back-squat"] };
     const e = getEligibleExercises(fullCtx(), slot, { ...VARIANTS, ...CANDIDATES });
@@ -79,10 +79,10 @@ describe("katalog badawczy", () => {
 });
 
 describe("pula produkcyjna", () => {
-  it("pula: 55 pozycji trenera + 184 dopuszczone kandydaci + 16 uzupełnień, wszystkie z treścią; kandydaci bez treści nie wchodzą", () => {
+  it("pula: 55 pozycji trenera + 204 dopuszczonych kandydatów (z mobilnością) + 16 uzupełnień, wszystkie z treścią; kandydaci bez treści nie wchodzą", () => {
     expect(Object.keys(LEGACY_VARIANTS)).toHaveLength(55);
-    expect(PUBLISHED_RESEARCH).toHaveLength(184);
-    expect(Object.keys(VARIANTS)).toHaveLength(255);
+    expect(PUBLISHED_RESEARCH).toHaveLength(204);
+    expect(Object.keys(VARIANTS)).toHaveLength(275);
     for (const v of Object.values(VARIANTS)) { expect(v.contentStatus, v.id).toBe("complete"); expect(v.instructionsPl.length, v.id).toBeGreaterThan(0); expect(v.functions.length, v.id).toBeGreaterThan(0); }
     for (const v of PUBLISHED_RESEARCH) { expect(v.reviewStatus).toBe("reviewed"); expect(v.media).toBeUndefined(); } // przygotowane do przeglądu trenera; bez cudzych animacji
     expect(validateSwaps(VARIANTS)).toEqual([]);
@@ -447,5 +447,30 @@ describe("ćwiczenia z puli silnika w zapisie kg i progresji", () => {
     expect(s?.options).toContain("raise");
     expect(s!.to - s!.from).toBe(1.25); // górna część ciała: mały krok
     expect(suggestNext("ext-dumbbell-lateral-raise", 7.5, "none", false, "partial")?.options).not.toContain("raise");
+  });
+});
+
+describe("mobilność dynamiczna: rozgrzewka, aktywacja meczowa", () => {
+  it("rozgrzewka jest pierwszym blokiem i pasuje do dnia (dół, góra, sprint)", async () => {
+    const { withWarmup } = await import("./templates");
+    const names = (t: Parameters<typeof withWarmup>[0], v?: "upper") => allItems(generateSession(fullCtx(), withWarmup(t, v), { date: "d", deload: false })).filter((i) => i.slot.blockTitle === "Warm-up").map((i) => i.variantId);
+    const hypU = GOAL_TEMPLATES.find((t) => t.id === "hyp-upper")!;
+    const sprint = TEMPLATES.find((t) => t.id === "sprint-a")!;
+    const gen = generateSession(fullCtx(), withWarmup(intensity), { date: "d", deload: false });
+    expect(gen.blocks[0]!.title).toBe("Warm-up");
+    expect(gen.blocks[0]!.items.length).toBe(4);
+    expect(names(sprint).every((id) => VARIANTS[id]!.functions.some((f) => f.startsWith("mobility")))).toBe(true);
+    expect(names(sprint)).toContain("research-knee-to-wall-ankle-rock");
+    expect(names(hypU).some((id) => /thoracic|open-book|wall-slide|scapular|shoulder/.test(id))).toBe(true);
+    expect(names(intensity, "upper").every((id) => !VARIANTS[id]!.lowerBody)).toBe(true);
+  });
+  it("aktywacja przed meczem jest pełną sesją z mobilnością, sprężystością i lekkim przyspieszeniem", async () => {
+    const { MATCH_ACTIVATION, withWarmup } = await import("./templates");
+    const s = generateSession(fullCtx({ mdPhase: "MD-1" }), withWarmup(MATCH_ACTIVATION), { date: "d", deload: false });
+    expect(s.omitted).toEqual([]);
+    expect(allItems(s).length).toBe(6);
+    expect(allItems(s).some((i) => i.rx.type === "sprint")).toBe(true);
+    const beginner = generateSession(ctx0({ mdPhase: "MD-1" }), withWarmup(MATCH_ACTIVATION), { date: "d", deload: false });
+    expect(allItems(beginner).length).toBeGreaterThanOrEqual(5); // mobilność niskiego ryzyka jest w planie z prośbą o potwierdzenie
   });
 });

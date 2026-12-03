@@ -56,7 +56,7 @@ export function ExerciseChangeSheet({ mode, session, ctx, onApply, onUnlock, onC
     const inSession = new Set(allItems(session).map((i) => i.variantId));
     const strengthSession = session.module === "strength";
     const rows = Object.values(VARIANTS)
-      .filter((v) => !inSession.has(v.id) && v.movementPatterns.some((p) => (strengthSession ? ["squat", "hinge", "push", "pull", "core", "calf", "hipflexor"] : ["sprint", "cod", "drill"]).includes(p)))
+      .filter((v) => !inSession.has(v.id) && v.movementPatterns.some((p) => (strengthSession ? ["squat", "hinge", "push", "pull", "core", "calf", "hipflexor", "dynamic_mobility"] : ["sprint", "cod", "drill", "dynamic_mobility"]).includes(p)))
       .map((v) => ({ v, q: qualify(v, ctx) }));
     const ok = rows.filter((r) => r.q.ok);
     return (
