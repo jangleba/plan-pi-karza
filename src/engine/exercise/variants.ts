@@ -3,6 +3,7 @@ import { RESEARCH } from "./researchData";
 import { publishResearch } from "./publish";
 import { EXTENSIONS } from "./extensions";
 import { LEGACY_NAMES } from "./names";
+import { MEDIA } from "../../exercises/media";
 import { INFO } from "../../exercises/info";
 import type { Contraction, ExerciseVariant, Laterality, LoadConvention, Role, RxType } from "./types";
 
@@ -125,6 +126,8 @@ export const VARIANTS: Record<string, ExerciseVariant> = {
   ...Object.fromEntries(PUBLISHED_RESEARCH.map((v) => [v.id, v])),
   ...Object.fromEntries(EXTENSIONS.map((v) => [v.id, v])),
 };
+// robocza animacja z `exercises/media.ts` (reviewed = false: czeka na przegląd trenera)
+for (const [id, m] of Object.entries(MEDIA)) if (VARIANTS[id]) VARIANTS[id] = { ...VARIANTS[id]!, media: { id: m.anim, version: 1, reviewed: false } };
 
 /** Nazwa pokazywana w aplikacji: angielska (zgodnie ze zleceniem); opis po polsku jest pod nazwą. */
 export const displayName = (id: string): string => VARIANTS[id]?.nameEn ?? EXERCISES[id]?.name ?? id;

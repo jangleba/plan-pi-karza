@@ -82,3 +82,13 @@ it("potwierdzenie umiejętności jest przy samym ćwiczeniu (Zmień), a sprzęt 
   await click("Hantle");
   expect(loadExerciseState().declared.equipment).toContain("dumbbells");
 });
+
+it("karta ćwiczenia z puli silnika pokazuje animację roboczą, a bez rysunku kartę tekstową", async () => {
+  const { ExerciseSheet } = await import("./exercises/ExerciseSheet");
+  await act(async () => root.render(createElement(ExerciseSheet, { id: "research-wall-sit", onClose: () => {} })));
+  expect(document.body.querySelector("svg[aria-label='Animacja ćwiczenia']")).not.toBeNull();
+  expect(document.body.textContent).toContain("Rysunek roboczy");
+  await act(async () => root.render(createElement(ExerciseSheet, { id: "research-adductor-rock-back", onClose: () => {} })));
+  expect(document.body.querySelector("svg[aria-label='Animacja ćwiczenia']")).toBeNull();
+  expect(document.body.textContent).toContain("Opis tekstowy");
+});

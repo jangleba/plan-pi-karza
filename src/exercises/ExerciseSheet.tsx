@@ -36,13 +36,18 @@ export function ExerciseSheet({ id, note, onClose }: { id: string; note?: string
         </>
       ) : v && v.instructionsPl.length > 0 ? (
         <>
+          {v.media && (
+            <div className="mb-3 h-52 overflow-hidden rounded-2xl bg-canvas">
+              <ExerciseAnim anim={v.media.id} />
+            </div>
+          )}
           {tempo && <div className="mb-3 text-xs text-muted">Tempo <span className="tabular-nums">{tempo.raw}</span></div>}
           <ul className="flex flex-col gap-2.5">
             {v.instructionsPl.map((c) => (
               <li key={c} className="flex gap-2.5 text-[15px] leading-snug"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-ink/70" />{c}</li>
             ))}
           </ul>
-          <p className="mt-5 text-xs text-muted">Opis tekstowy (bez animacji) – szczegóły potwierdzi trener.</p>
+          <p className="mt-5 text-xs text-muted">{v.media ? "Rysunek roboczy – szczegóły potwierdzi trener." : "Opis tekstowy (bez animacji) – szczegóły potwierdzi trener."}</p>
         </>
       ) : (
         <p className="text-sm text-muted">Opis tego ćwiczenia jest w przygotowaniu.</p>

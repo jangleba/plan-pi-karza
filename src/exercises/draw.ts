@@ -70,7 +70,7 @@ export function shapesFor(j: Joints, anim: Anim, view: View): Shape[] {
   out.push(L(j.hip, j.kneeA, "near"), L(j.kneeA, j.ankleA, "near"), L(j.ankleA, j.toeA, "near"), L(j.shoulder, j.elbowA, "near"), L(j.elbowA, j.wristA, "near"));
   for (const p of anim.props ?? []) {
     if (p.t === "plate") {
-      const at = p.at === "shoulder" ? j.shoulder : j.wristA;
+      const at = p.at === "shoulder" ? j.shoulder : p.at === "hip" ? j.hip : p.at === "kneeA" ? j.kneeA : j.wristA;
       out.push({ k: "circle", c: v(at), r: 6.5, role: "prop" }, { k: "circle", c: v(at), r: 1.6, role: "near", fill: true });
     }
   }

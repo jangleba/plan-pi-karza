@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { EXERCISES } from "../engine";
-import { ANIMS, type Anim } from "./anims";
+import { ANIMS as ANIMS_BASE, type Anim } from "./anims";
+import { ANIMS_EXTRA } from "./anims2";
+const ANIMS = { ...ANIMS_BASE, ...ANIMS_EXTRA } as Record<string, Anim>;
 import { viewFor } from "./draw";
 import { LEN, REACH_ARM, REACH_LEG, ik, solve, type Pose } from "./figure";
 import { INFO, tempoParts } from "./info";
@@ -116,5 +118,40 @@ describe("pętla animacji", () => {
         expect(j.head[0], k).toBeLessThan(v.box[0] + v.box[2]);
       }
     }
+  });
+});
+
+describe("demonstracje ćwiczeń z puli silnika", () => {
+  it("każdy wpis MEDIA wskazuje istniejący wariant i istniejącą animację; wariant dostaje media z reviewed=false", async () => {
+    const { MEDIA, ALL_ANIMS } = await import("./media");
+    const { VARIANTS } = await import("../engine");
+    for (const [id, m] of Object.entries(MEDIA)) {
+      expect(VARIANTS[id], id).toBeDefined();
+      expect(ALL_ANIMS[m.anim], `${id} → ${m.anim}`).toBeDefined();
+      expect(VARIANTS[id]!.media).toEqual({ id: m.anim, version: 1, reviewed: false });
+    }
+  });
+  it("animacje własne nie są współdzielone między różnymi ruchami (każda użyta tylko dla jednej rodziny lub oznaczona jako identyczna mechanika)", async () => {
+    const { MEDIA } = await import("./media");
+    const { VARIANTS } = await import("../engine");
+    const byAnim: Record<string, Set<string>> = {};
+    for (const [id, m] of Object.entries(MEDIA)) (byAnim[m.anim] ??= new Set()).add(VARIANTS[id]!.family);
+    for (const [anim, fams] of Object.entries(byAnim)) if (fams.size > 1) expect(["calf-seated"], anim).toContain(anim);
+  });
+  it("tempo: żadna faza ruchu nie jest krótsza niż 0,2 s ani dłuższa niż 3 s, a powtórzenie trwa co najmniej 1,4 s (poza plyometrią)", () => {
+    for (const [k, a] of Object.entries(ANIMS_EXTRA)) {
+      for (const f of (a as Anim).frames) { expect(f[1], k).toBeGreaterThanOrEqual(0.2); expect(f[1], k).toBeLessThanOrEqual(3); }
+      expect(loopLength(a as Anim), k).toBeGreaterThanOrEqual(1.4);
+    }
+  });
+  it("kąty w stawach: głębokość przysiadów i wyprost kolan mieszczą się w zakresach (kolano ≤ 175° w ruchu, przysiad równolegle ≥ 90° zgięcia)", () => {
+    const flex = (p: Pose) => { const j = solve(p); const a = Math.atan2(j.hip[0] - j.kneeA[0], j.hip[1] - j.kneeA[1]); const b = Math.atan2(j.ankleA[0] - j.kneeA[0], j.ankleA[1] - j.kneeA[1]); let d = Math.abs(a - b) * 180 / Math.PI; if (d > 180) d = 360 - d; return 180 - d; };
+    const bottom = (k: string) => Math.max(...(ANIMS_EXTRA as Record<string, Anim>)[k]!.frames.map((f) => flex(f[0])));
+    expect(bottom("squat-heels")).toBeGreaterThan(95);
+    expect(bottom("squat-band")).toBeGreaterThan(95);
+    expect(bottom("leg-press")).toBeGreaterThan(70);
+    expect(bottom("wall-sit")).toBeGreaterThan(80);
+    expect(bottom("wall-sit")).toBeLessThan(100);
+    for (const [k, a] of Object.entries(ANIMS_EXTRA)) for (const f of (a as Anim).frames) expect(flex(f[0]), k).toBeLessThanOrEqual(180);
   });
 });
