@@ -128,6 +128,8 @@ export interface PlannedItem {
   rx: Rx;
   note?: string;
   selectionId: string;
+  /** Niepotwierdzone wymagania ruchu niskiego ryzyka (prośba o potwierdzenie przy ćwiczeniu). */
+  soft?: string[];
 }
 export interface PlannedBlock { title?: string; items: PlannedItem[] }
 export interface Omitted { itemId: string; slot: Slot; plannedVariantId: string; code: string; messagePl: string; unlock?: Unlock }

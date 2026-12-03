@@ -47,7 +47,8 @@ export function adaptPlanned(s: GeneratedSession, c: CheckIn, deload: boolean, c
           return [];
         }
         used.add(alt.id);
-        return [{ ...i, variantId: alt.id, variantVersion: alt.version, rx: { ...prescribe(alt, i.slot.role, deload ? "deload" : phase), sets: i.rx.sets }, note: undefined }];
+        const qa = qualify(alt, ctx);
+        return [{ ...i, soft: qa.ok ? qa.soft : undefined, variantId: alt.id, variantVersion: alt.version, rx: { ...prescribe(alt, i.slot.role, deload ? "deload" : phase), sets: i.rx.sets }, note: undefined }];
       }),
     })).filter((b) => b.items.length);
     if (blocks.length > 3) blocks = blocks.slice(0, -1);

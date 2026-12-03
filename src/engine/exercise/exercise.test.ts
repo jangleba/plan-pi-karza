@@ -135,12 +135,14 @@ describe("generowanie", () => {
     expect(ids).not.toContain("back-squat");
     expect(ids).not.toContain("hang-power-clean");
     const sq = allItems(s).find((i) => i.slot.fn === "squat_main");
-    expect(sq?.variantId).toBe("bw-squat"); // pierwszy wybór odpada, wchodzi najbliższy dopuszczony wariant tej samej funkcji
+    expect(sq?.variantId).toBe("goblet-squat"); // sztanga odpada (wysokie ryzyko), wchodzi najbliższy dopuszczony wariant
+    expect(sq?.soft).toContain("learned_squat_pattern"); // niskie ryzyko: w planie z prośbą o potwierdzenie
     expect(s.selections[sq!.selectionId]!.rejected.some((r) => r.variantId === "back-squat" && r.code === "missing_prerequisite")).toBe(true);
     const o = s.omitted.find((x) => x.plannedVariantId === "hang-power-clean")!;
     expect(o.code).toBe("supervision_required");
     expect(o.unlock?.kind).toBe("supervision");
-    for (const i of allItems(s)) expect(qualify(VARIANTS[i.variantId]!, ctx0())).toEqual({ ok: true });
+    for (const i of allItems(s)) expect(qualify(VARIANTS[i.variantId]!, ctx0()).ok).toBe(true);
+    for (const id of ["back-squat", "bench-press", "kb-swing"]) expect(qualify(VARIANTS[id]!, ctx0()).ok).toBe(false); // wysokie ryzyko: blokada
   });
   it("zamiennik z fallbacku dostaje nową receptę (nie tekst z back squat)", () => {
     const c = ctx0({ competences: setCompetences(emptyState(), ["learned_squat_pattern"], "self_assessed", "2026-11-01").competences });
@@ -246,11 +248,11 @@ describe("adaptacja i zmiany – ta sama kwalifikacja", () => {
   it("ręczna zamiana na niekwalifikowane ćwiczenie jest odrzucona tą samą regułą", () => {
     const c = ctx0({ competences: setCompetences(emptyState(), ["learned_squat_pattern"], "self_assessed", "d").competences });
     const s = generateSession(fullCtx(), intensity, { date: "d", deload: false });
-    const sq = allItems(s).find((i) => i.variantId === "back-squat")!;
-    const p = previewExerciseChange(s, { kind: "swap", itemId: sq.itemId, toVariantId: "step-up" }, c);
+    const clean = allItems(s).find((i) => i.variantId === "hang-power-clean")!;
+    const p = previewExerciseChange(s, { kind: "swap", itemId: clean.itemId, toVariantId: "kb-swing" }, c);
     expect(p.ok).toBe(false);
     expect(p.reasons[0]!.code).toBe("missing_prerequisite");
-    expect(swapCandidates(s, sq.itemId, c).find((x) => x.variant.id === "step-up")!.q.ok).toBe(false);
+    expect(swapCandidates(s, clean.itemId, c).find((x) => x.variant.id === "kb-swing")!.q.ok).toBe(false);
   });
   it("usunięcie głównego ćwiczenia oznacza utratę celu i zachowuje informację o pominiętym", () => {
     const c = fullCtx();
@@ -272,9 +274,9 @@ describe("adaptacja i zmiany – ta sama kwalifikacja", () => {
   it("operacje zapisane odtwarzają się deterministycznie, a niekwalifikowane są pomijane", () => {
     const c = fullCtx();
     const s = generateSession(c, intensity, { date: "d", deload: false });
-    const sq = allItems(s).find((i) => i.variantId === "back-squat")!;
-    const ops = [{ op: { kind: "swap", itemId: sq.itemId, toVariantId: "goblet-squat" } as const }];
-    expect(allItems(replayOps(s, ops, c).session).some((i) => i.variantId === "goblet-squat")).toBe(true);
+    const clean = allItems(s).find((i) => i.variantId === "hang-power-clean")!;
+    const ops = [{ op: { kind: "swap", itemId: clean.itemId, toVariantId: "kb-swing" } as const }];
+    expect(allItems(replayOps(s, ops, c).session).some((i) => i.variantId === "kb-swing")).toBe(true);
     const weak = ctx0();
     expect(replayOps(s, ops, weak).applied).toHaveLength(0);
   });

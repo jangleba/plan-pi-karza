@@ -16,7 +16,7 @@ import { StimuliTool } from "./tools/Stimuli";
 import { Group, ListRow } from "./ui";
 import { CueTrainer } from "./CueTrainer";
 import { ExerciseChangeSheet, type ChangeMode } from "./ExerciseChangeSheet";
-import { EXERCISES, VARIANTS, RECOVERY, RECOVERY_LIGHT, applyChoice, bodyweightTemplate, drillsFor, DRILL_GROUPS, adaptPlanned, addEvents, isLoaded, displayName, sessionName, SESSION_KIND_EN, pickStrengthTemplate, weekLevel, weekLoadTotal, weekStartOf, loadHistory, applyUnlocks, selfConfirmable, applyExerciseChange, buildContext, consumeSkips, declare, ensureMigrated, formatRx, generateSession, loadExerciseState, loadPlanOps, previewExerciseChange, recordExerciseOutcome, replayOps, saveExerciseState, savePlanOps, setCompetences, splitTokens, toBlocks, restSuggested, estimate1RM, firstNumber, loadLog, saveLog, strainOf, suggestNext, masTestSession, mesoPhase, runSession, templateFor } from "./engine";
+import { EXERCISES, VARIANTS, RECOVERY, RECOVERY_LIGHT, applyChoice, bodyweightTemplate, drillsFor, DRILL_GROUPS, adaptPlanned, addEvents, allItems as allPlanItems, isLoaded, displayName, sessionName, SESSION_KIND_EN, pickStrengthTemplate, weekLevel, weekLoadTotal, weekStartOf, loadHistory, applyUnlocks, selfConfirmable, applyExerciseChange, buildContext, consumeSkips, declare, ensureMigrated, formatRx, generateSession, loadExerciseState, loadPlanOps, previewExerciseChange, recordExerciseOutcome, replayOps, saveExerciseState, savePlanOps, setCompetences, splitTokens, toBlocks, restSuggested, estimate1RM, firstNumber, loadLog, saveLog, strainOf, suggestNext, masTestSession, mesoPhase, runSession, templateFor } from "./engine";
 import type { Equipment, Operation, StoredOp, Unlock, ExerciseState } from "./engine";
 import type { Season, SeasonGoal } from "./engine";
 import type { CheckIn, Drill, DrillGroup, Choice, Completion, DayPlan, HistoryEvent, Level, Mas, Position, Suggestion } from "./engine";
@@ -251,6 +251,12 @@ export function SessionSheet({
             <p className="-mt-2 mb-1 text-sm text-muted">
               {[adapted.sub, found?.deload ? "tydzień rozładowania" : ""].filter(Boolean).join(" · ")}
             </p>
+            {plan && allPlanItems(plan).some((i) => i.soft?.length) && (
+              <div className="mt-3 mb-1 rounded-2xl border border-hairline bg-canvas p-3" role="region" aria-label="Do potwierdzenia">
+                <p className="text-sm">Przy części ćwiczeń nie wiemy, czy je umiesz. Zobaczysz je w planie – potwierdź, jeśli tak. Jeśli nie, użyj „Zmień”.</p>
+                <button type="button" onClick={() => updateEx(setCompetences(exState, [...new Set(allPlanItems(plan).flatMap((i) => i.soft ?? []))], "self_assessed", day.date))} className="mt-2 w-full rounded-xl bw-grad py-2.5 text-sm font-medium">Umiem te ćwiczenia</button>
+              </div>
+            )}
             {plan && selfConfirmable(plan.omitted.map((o) => o.unlock)).length > 0 && (
               <div className="mt-3 rounded-2xl border border-hairline bg-canvas p-3" role="region" aria-label="Brakujące ćwiczenia">
                 <p className="text-sm"><b>{plan.blocks.reduce((a, b) => a + b.items.length, 0)} z {plan.blocks.reduce((a, b) => a + b.items.length, 0) + plan.omitted.length} ćwiczeń.</b> Resztę ukryliśmy, bo nie wiemy, czy ją umiesz i masz do niej sprzęt. Jeśli tak, potwierdź – nic nie zakładamy za Ciebie.</p>
