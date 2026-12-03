@@ -64,6 +64,21 @@ it("cel „masa mięśniowa” poza sezonem daje szablon hipertrofii z ćwiczeni
   await act(async () => root.render(createElement(SessionSheet, { day: d, checkIn, checkedIn: true, weekInCycle: 3, level: "intermediate", position: "pomocnik", hasGym: false, equipment: ["bodyweight"], age: 20, season: "offseason", goal: "hypertrophy", onClose: () => {} })));
   const text = document.body.textContent ?? "";
   expect(text).toMatch(/Hypertrophy/);
-  await click("Umiem to i mam sprzęt");
   expect(document.body.textContent).toMatch(/7–12/);
+});
+
+it("potwierdzenie umiejętności jest przy samym ćwiczeniu (Zmień), a sprzęt w profilu – bez banera „pokaż pełną sesję”", async () => {
+  await render();
+  expect(document.body.textContent).not.toContain("pokaż pełną sesję");
+  const soft = [...document.body.querySelectorAll('[aria-label^="Zmień:"]')].find((b) => b.closest("div")?.parentElement?.textContent?.includes("do potwierdzenia")) as HTMLButtonElement;
+  expect(soft).toBeTruthy();
+  await act(async () => soft.click());
+  await click("Umiem to ćwiczenie");
+  expect(Object.values(loadExerciseState().competences).some((c) => c.source === "self_assessed")).toBe(true);
+  const { ProfileSheet } = await import("./ProfileSheet");
+  await act(async () => root.unmount());
+  root = createRoot(host);
+  await act(async () => root.render(createElement(ProfileSheet, { profile: { name: "Kuba" } as never, onClose: () => {}, onSettings: () => {} })));
+  await click("Hantle");
+  expect(loadExerciseState().declared.equipment).toContain("dumbbells");
 });

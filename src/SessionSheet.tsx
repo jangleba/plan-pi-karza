@@ -15,6 +15,7 @@ import { DrawTool } from "./tools/Draw";
 import { StimuliTool } from "./tools/Stimuli";
 import { Group, ListRow } from "./ui";
 import { CueTrainer } from "./CueTrainer";
+import { GearPicker } from "./GearPicker";
 import { ExerciseChangeSheet, type ChangeMode } from "./ExerciseChangeSheet";
 import { EXERCISES, VARIANTS, RECOVERY, RECOVERY_LIGHT, applyChoice, bodyweightTemplate, drillsFor, DRILL_GROUPS, adaptPlanned, addEvents, runPlan, withWarmup, MATCH_ACTIVATION, allItems as allPlanItems, isLoaded, displayName, sessionName, SESSION_KIND_EN, pickStrengthTemplate, weekLevel, weekLoadTotal, weekStartOf, loadHistory, applyUnlocks, selfConfirmable, applyExerciseChange, buildContext, consumeSkips, declare, ensureMigrated, formatRx, generateSession, loadExerciseState, loadPlanOps, previewExerciseChange, recordExerciseOutcome, replayOps, saveExerciseState, savePlanOps, setCompetences, splitTokens, toBlocks, restSuggested, estimate1RM, firstNumber, loadLog, saveLog, strainOf, suggestNext, masTestSession, mesoPhase, runSession, templateFor } from "./engine";
 import type { Equipment, Operation, StoredOp, Unlock, ExerciseState } from "./engine";
@@ -90,6 +91,7 @@ export function SessionSheet({
   const planKey = found ? `${found.template.id}|${weekInCycle}|${found.deload}|${hasGym}` : "";
   const [ops, setOps] = useState<StoredOp[]>(() => (module ? loadPlanOps(day.date, module, planKey) : []));
   const [changeMode, setChangeMode] = useState<ChangeMode | null>(null);
+  const [gearOpen, setGearOpen] = useState(false);
   const checkKey = JSON.stringify(checkIn);
   const plan = useMemo(() => {
     if (!found) return null;
@@ -261,17 +263,6 @@ export function SessionSheet({
             <p className="-mt-2 mb-1 text-sm text-muted">
               {[adapted.sub, found?.deload ? "tydzień rozładowania" : ""].filter(Boolean).join(" · ")}
             </p>
-            {plan && (allPlanItems(plan).some((i) => i.soft?.length) || selfConfirmable(plan.omitted.map((o) => o.unlock)).length > 0) && (
-              <div className="mt-3 mb-1 rounded-2xl border border-hairline bg-canvas p-3" role="region" aria-label="Do potwierdzenia">
-                <p className="text-sm">
-                  <b>{allPlanItems(plan).length} z {allPlanItems(plan).length + plan.omitted.length} ćwiczeń w planie.</b>{" "}
-                  {allPlanItems(plan).some((i) => i.soft?.length) ? "Przy części nie wiemy, czy je umiesz – potwierdź, jeśli tak, albo użyj „Zmień”. " : ""}
-                  {selfConfirmable(plan.omitted.map((o) => o.unlock)).length > 0 ? "Resztę ukryliśmy, bo brakuje danych o umiejętnościach lub sprzęcie. " : ""}
-                  Nic nie zakładamy za Ciebie.
-                </p>
-                <button type="button" onClick={() => updateEx(applyUnlocks(setCompetences(exState, [...new Set(allPlanItems(plan).flatMap((i) => i.soft ?? []))], "self_assessed", day.date), selfConfirmable(plan.omitted.map((o) => o.unlock)), day.date))} className="mt-2 w-full rounded-xl bw-grad py-2.5 text-sm font-medium">Umiem to i mam sprzęt – pokaż pełną sesję</button>
-              </div>
-            )}
             {adapted.notes.map((n) => (
               <p key={n} className="mt-3 rounded-xl border border-hairline bg-canvas px-3 py-2 text-sm text-muted">{n}</p>
             ))}
@@ -280,6 +271,7 @@ export function SessionSheet({
               <button type="button" onClick={() => setChangeMode({ kind: "add" })} className="rounded-xl bg-canvas py-2.5 text-sm">Dodaj ćwiczenie</button>
               {plan && plan.omitted.length > 0 && <button type="button" onClick={() => setChangeMode({ kind: "omitted" })} className="rounded-xl bg-canvas py-2.5 text-sm">Pominięte: {plan.omitted.length}</button>}
             </div>
+            <button type="button" onClick={() => setGearOpen(true)} className="mt-2 text-xs text-muted underline">Mój sprzęt (gumy, hantle i inne)</button>
           </>
         ) : run ? (
           <>
@@ -386,6 +378,12 @@ export function SessionSheet({
           </button>
         )}
     </Sheet>
+    {gearOpen && (
+      <Sheet title="Mój sprzęt" onClose={() => { setGearOpen(false); setExState(loadExerciseState()); }}>
+        <p className="mb-3 text-sm text-muted">Zaznacz, co masz – dobierzemy ćwiczenia z gumami, hantlami i innym sprzętem. Niczego nie zakładamy za Ciebie.</p>
+        <GearPicker />
+      </Sheet>
+    )}
     {changeMode && plan && <ExerciseChangeSheet mode={changeMode} session={plan} ctx={ctx} onApply={applyOp} onUnlock={unlock} onClose={() => setChangeMode(null)} />}
     {info && <ExerciseSheet id={info.id} note={info.note} onClose={() => setInfo(null)} />}
     {tool === "stim" && <StimuliTool onClose={() => setTool(null)} />}

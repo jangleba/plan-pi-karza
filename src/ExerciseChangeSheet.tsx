@@ -77,6 +77,12 @@ export function ExerciseChangeSheet({ mode, session, ctx, onApply, onUnlock, onC
   return (
     <Sheet title={displayName(cur.variantId)} onClose={onClose}>
       {msg && <p className="mb-2 rounded-xl border border-hairline bg-canvas px-3 py-2 text-sm">{msg}</p>}
+      {cur.soft?.length ? (
+        <div className="mb-3 rounded-2xl bg-canvas p-3">
+          <p className="text-sm">Nie wiemy, czy umiesz to ćwiczenie. Jeśli tak, potwierdź; jeśli nie, zamień je na inne.</p>
+          <button type="button" onClick={() => { onUnlock({ kind: "competence", tokens: cur.soft!, variantId: cur.variantId }); onClose(); }} className="mt-2 rounded-xl bw-grad px-3 py-1.5 text-sm font-medium">Umiem to ćwiczenie</button>
+        </div>
+      ) : null}
       <h3 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted">Zamień na</h3>
       {cands.length === 0 && <p className="mb-2 text-sm text-muted">Brak zatwierdzonych zamienników. Możesz usunąć ćwiczenie albo zostawić je w planie.</p>}
       {cands.map(({ relation, variant, q }) => {
