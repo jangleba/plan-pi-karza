@@ -85,7 +85,7 @@ const KIND_PL: Record<keyof typeof PREFERRED, string> = {
 
 /** Dodatkowa sesja wynikająca z celu (powrót po przerwie nie dodaje sesji – zmienia fazę cyklu). */
 export function goalExtra(goal: WeekInput["goal"]): "sprint" | "strength" | "run" | null {
-  return goal === "speed" ? "sprint" : goal === "strength" ? "strength" : goal === "endurance" ? "run" : null;
+  return goal === "speed" ? "sprint" : goal === "strength" || goal === "hypertrophy" ? "strength" : goal === "endurance" ? "run" : null;
 }
 
 function variantFor(kind: SessionKind, phase: Phase, input: WeekInput): SessionVariant {

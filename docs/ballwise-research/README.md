@@ -1,26 +1,26 @@
 # Silnik ćwiczeń BallWise – katalog badawczy i raport kompletności
 
-Dane źródłowe (z zlecenia v1.0, 23.11.2026): `src/engine/exercise/data/research-catalog.compact.json` (237 kandydatów w formie `defaults` + rekordy;
-suma kontrolna rozwiniętych rekordów jest sprawdzana testem) oraz `source-registry.json` (24 źródła, mapa tagów). Wszystkie rekordy zostają
-`research_candidate`, `autoPublish=false`. Nie ma ich w puli produkcyjnej – `qualify` zwraca `not_published`.
+Dane źródłowe (zlecenie v1.0, 23.11.2026): `src/engine/exercise/data/research-catalog.compact.json` (237 kandydatów; suma kontrolna rozwiniętych
+rekordów jest sprawdzana testem) i `source-registry.json` (24 źródła, mapa tagów). Rekordy w źródle zostają `research_candidate`, `autoPublish=false`.
 
-## Liczby
-| | |
-|---|---|
-| Pozycje aktywne (pula produkcyjna, ID bez zmian) | 55 |
-| Kandydaci badawczy | 237 (gym 119, ballistic 18, plyometric 24, sprint 31, deceleration_cod 16, conditioning 9, dynamic_mobility 20); 155 bazowych + 82 warianty |
-| Scalone duplikaty (pozycja obecna ↔ kandydat, 1:1) | 33 (mapa `LEGACY_TO_RESEARCH` w `variants.ts`) |
-| Obecne bez kandydata (celowo, np. zbiorcze „skip A/B/D”, `copenhagen` = plank ≠ izometria Copenhagen) | 22 |
-| Kandydaci bez odpowiednika w puli | 204 |
-| Kandydaci bez przypisanego źródła (puste `sourceTags`) | 6 (conditioning bez tagów – jawna luka) |
+## Pula produkcyjna (255 ćwiczeń)
+| Część | Liczba | Status |
+|---|---|---|
+| Notatki trenera (A–E), ID bez zmian | 55 | `published`, animacje z `exercises/info.ts` |
+| Kandydaci badawczy dopuszczeni do planu | 184 (gym, balistyka, plyo, sprint, COD, wydolność) | `reviewed` = **treść przygotowana, czeka na przegląd trenera**; karta tekstowa, bez animacji |
+| Uzupełnienia BallWise: gumy i hantle do hipertrofii (`ext-*`) | 16 | `reviewed`; źródło: praktyka trenerska, nie badanie wariantu |
+| Poza pulą | 20 (mobilność dynamiczna) + 33 scalone duplikaty (pozycje trenera mają je 1:1) | kandydaci |
 
-## Czego brakuje do publikacji kandydata (dotyczy wszystkich 237)
-instrukcje po polsku, zmapowana i sprawdzona demonstracja, recepty wg typu (parametry z `parameterRequirements`), relacje zamian dla funkcji
-slotu, funkcje slotu (`functions`), przegląd trenera. Dla pozycji aktywnych: instrukcje i animacje są (z `exercises/info.ts`), ale wymagania,
-nadzór, sprzęt i dawki zastępcze to robocze decyzje produktu – do przeglądu trenera.
+Kandydaci bez instrukcji nie wchodzą do puli (`incomplete_content`). Zamienniki: ręczne zatwierdzone (`status: approved`) oraz wyprowadzone
+(`derived`: ta sama funkcja slotu, rodzina, rodzaj skurczu, typ recepty i jednostka) – wszystkie wyprowadzone do przeglądu trenera.
 
-## Założenia produktu (do przeglądu)
-- Profil „gym/field/track/bodyweight” daje tylko zgrubną bazę sprzętu i miejsca (`qualify.ts`). Reszta (ślizgacze poza siłownią, guma z kotwą, stół, nadzór, partner) wymaga deklaracji zawodnika. Partner nie jest sprzętem.
-- Kompetencje: `self_assessed`, `previously_trained`, `coach_assessed`, `performed_in_app` to osobne źródła; przeszkolenie specjalisty (`qualified_instruction_*`) nie jest spełnione samooceną; `qualified_required` wymaga też bieżącego nadzoru. Ocena trenera (`coach_assessed`) nie ma jeszcze ekranu – brak takiego wejścia w aplikacji.
-- Rotacja: polityka `ROTATION_POLICY` v1 (blok 5 tygodni, rotują tylko role `accessory`/`preparation`, ziarno stabilne); dawki zastępcze `POLICY_VERSION` 1.
-- Stan silnika (`exerciseState`, `exercisePlan:*`) jest lokalny; nie jest synchronizowany z chmurą (stary `weightLog` jest jak dotąd).
+## Dobór (co steruje wyborem)
+Wiek: nie blokuje dostępu, wpływa na dawkę (zapas powtórzeń, brak pracy do upadku poniżej 18 lat). Cel i sezon: `pickStrengthTemplate` –
+hipertrofia poza sezonem (dół/góra), utrzymanie w sezonie, powrót po przerwie, drugi cel „masa” jako blok uzupełniający; w sezonie bez nowych ciężkich
+ruchów. Mecz: dzień po meczu tylko góra lub lżejsze dolne partie; blisko meczu bez ciężkiego ekscentrycznego dołu. Zmęczenie: check-in oraz obciążenie tygodnia.
+Hipertrofia: 7–12 powt., 2–3 serie blisko upadku, ostatnia seria do upadku tylko w ćwiczeniach `failureSafe` i tylko dla dorosłych (decyzja produktu, do przeglądu).
+
+## Czego brakuje
+Animacje dla 200 ćwiczeń spoza notatek trenera; przegląd trenera 200 kart i wszystkich zamienników wyprowadzonych; ocena trenera (`coach_assessed`)
+nie ma wejścia w aplikacji; 6 kandydatów bez przypisanego źródła (puste `sourceTags`); mobilność dynamiczna (20) czeka na wybór;
+stan silnika jest lokalny (bez synchronizacji z chmurą); sesje biegowe (MAS) nie korzystają jeszcze z nowych ćwiczeń wydolnościowych.

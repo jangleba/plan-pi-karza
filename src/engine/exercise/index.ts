@@ -12,3 +12,5 @@ export * from "./planStore";
 export * from "./week";
 export * from "./measure";
 export { RESEARCH, CANDIDATES, SOURCES, catalogReport, validateCatalog, sourcesForTags } from "./catalog";
+export * from "./templates";
+export * from "./gear";

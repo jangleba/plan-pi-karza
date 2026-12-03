@@ -11,7 +11,7 @@ describe("onboarding: język", () => {
     for (const bad of ["Szybszy", "Silniejszy", "Wytrzymalszy", "Za wolny", "pary w końcówce", "Mam mało dni na siłownię", "Masa ciała\"],", "Jak chcesz się czuć", "wolny → klub"]) expect(t, bad).not.toContain(bad);
   });
   it("celów i okresów nadal jest tyle samo i mają te same wartości co w silniku planu (plan się nie zmienił)", () => {
-    expect(GOALS.map((g) => g[0])).toEqual(["speed", "strength", "endurance", "return"]);
+    expect(GOALS.map((g) => g[0])).toEqual(["speed", "strength", "hypertrophy", "endurance", "return"]); // masa mięśniowa dodana świadomie (silnik ćwiczeń)
     expect(SEASONS.map((s) => s[0])).toEqual(["preseason", "inseason", "offseason"]);
     expect(EQUIPMENT.map((e) => e[0])).toEqual(["gym", "field", "track"]);
     expect(FEEL_NOW.map((f) => f[0])).toEqual(["slow", "duels", "stamina", "other"]);

@@ -19,14 +19,18 @@ function reason(c: CheckIn): string {
  * przejść tę samą kwalifikację i dostaje NOWĄ receptę; bez takiej alternatywy ćwiczenie jest pomijane z powodem.
  */
 export function adaptPlanned(s: GeneratedSession, c: CheckIn, deload: boolean, ctx: AthleteContext, phase: "volume" | "intensity" = "volume"): GeneratedSession {
-  const strain = strainOf(c);
+  // zmęczenie = check-in oraz obciążenie tygodnia (własne jednostki i sesje): wyższe z dwóch wskazań
+  const order = { none: 0, light: 1, heavy: 2 } as const;
+  const fromWeek = ctx.weekLoad === "veryHigh" ? "heavy" : ctx.weekLoad === "high" ? "light" : "none";
+  const fromCheck = strainOf(c);
+  const strain = order[fromWeek] > order[fromCheck] ? fromWeek : fromCheck;
   const notes = [...s.notes];
   const omitted: Omitted[] = [...s.omitted];
   let blocks: PlannedBlock[] = s.blocks.map((b) => ({ ...b, items: b.items.map((i) => ({ ...i, rx: { ...i.rx } })) }));
   const cut = deload || strain !== "none";
   if (cut) {
     blocks = blocks.map((b) => ({ ...b, items: b.items.map((i) => ({ ...i, rx: { ...i.rx, sets: i.rx.sets >= 3 ? i.rx.sets - 1 : i.rx.sets } })) }));
-    notes.push(deload ? "Tydzień rozładowania: mniej serii." : `Mniej serii: ${reason(c) || "tak wyszło z check-inu"}.`);
+    notes.push(deload ? "Tydzień rozładowania: mniej serii." : `Mniej serii: ${reason(c) || (fromWeek !== "none" ? "duże obciążenie tego tygodnia" : "tak wyszło z check-inu")}.`);
   }
   if (strain === "heavy") {
     const used = new Set(allItems({ ...s, blocks }).map((i) => i.variantId));
@@ -47,7 +51,7 @@ export function adaptPlanned(s: GeneratedSession, c: CheckIn, deload: boolean, c
       }),
     })).filter((b) => b.items.length);
     if (blocks.length > 3) blocks = blocks.slice(0, -1);
-    notes.push(`Lżejsze ćwiczenia i krótsza sesja: ${reason(c)}.`);
+    notes.push(`Lżejsze ćwiczenia i krótsza sesja: ${reason(c) || "bardzo duże obciążenie tego tygodnia"}.`);
   }
   return { ...s, blocks, omitted, notes };
 }

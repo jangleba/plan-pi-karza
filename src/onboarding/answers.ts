@@ -31,7 +31,7 @@ export function restoreDraft(raw: unknown): Draft | null {
     height: x.height === null ? null : num(x.height, 140, 210, base.height ?? 175),
     position: pick(x.position, ["bramkarz", "obronca", "pomocnik", "skrzydlowy", "napastnik"] as const),
     feelNow: list(x.feelNow, FEEL_NOW.map(([v]) => v)),
-    goals: list(x.goals, ["speed", "strength", "endurance", "return"] as const).slice(0, 2),
+    goals: list(x.goals, ["speed", "strength", "endurance", "return", "hypertrophy"] as const).slice(0, 2),
     season: pick(x.season, ["preseason", "inseason", "offseason"] as const),
     league: pick(x.league, LEAGUES),
     years: num(x.years, 0, 15, base.years),
@@ -161,7 +161,7 @@ export const sessionCount = (days: PreviewDay[]): number => days.filter((d) => d
 const WEEKDAY_FULL = ["poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"];
 const MATCH_DAY = ["w poniedziałek", "we wtorek", "w środę", "w czwartek", "w piątek", "w sobotę", "w niedzielę"];
 const EQUIPMENT_AT: Record<Equipment, string> = { gym: "na siłowni", bodyweight: "z własnym ciężarem", field: "na boisku", track: "na bieżni" };
-const GOAL_LABEL: Record<SeasonGoal, string> = { speed: "szybkość", strength: "siła", endurance: "wytrzymałość", return: "powrót po przerwie" };
+const GOAL_LABEL: Record<SeasonGoal, string> = { speed: "szybkość", strength: "siła", endurance: "wytrzymałość", return: "powrót po przerwie", hypertrophy: "masa mięśniowa" };
 
 /** Krótkie zdania „co zrozumieliśmy” pokazywane na ekranie układania planu; każde pochodzi z konkretnej odpowiedzi. */
 export function understood(a: Answers): string[] {

@@ -131,11 +131,12 @@ export function lastLoad(s: ExerciseState, exerciseId: string, convention: LoadC
   return null;
 }
 
-export function buildContext(s: ExerciseState, p: { age: number; level: Level; position?: Position; equipment: Equipment[]; weekInCycle: number; minutesAvailable?: number }): AthleteContext {
+export function buildContext(s: ExerciseState, p: { age: number; level: Level; position?: Position; equipment: Equipment[]; weekInCycle: number; minutesAvailable?: number } & Pick<Partial<AthleteContext>, "season" | "goal" | "goal2" | "mdPhase" | "sessionVariant" | "weekLoad">): AthleteContext {
   return {
     age: p.age, level: p.level, position: p.position, equipment: p.equipment, declared: s.declared, competences: s.competences,
     qualifiedSupervision: s.qualifiedSupervision, familiarVariants: familiarVariants(s), prefs: s.prefs, seed: s.seed,
     weekInCycle: p.weekInCycle, minutesAvailable: p.minutesAvailable,
+    season: p.season, goal: p.goal, goal2: p.goal2, mdPhase: p.mdPhase, sessionVariant: p.sessionVariant, weekLoad: p.weekLoad,
   };
 }
 

@@ -1,3 +1,4 @@
+import { VARIANTS } from "./variants";
 import type { ExerciseVariant } from "./types";
 
 /**
@@ -10,11 +11,13 @@ export interface SwapRelation {
   rationalePl: string;
   /** Zawsze nowa recepta: kg, %RM i jednostki poprzedniego zadania nie przechodzą. */
   dosePolicy: "represcribe";
+  /** approved = wpis trenera/produktu; derived = wyprowadzona z funkcji slotu, rodziny i rodzaju skurczu – do przeglądu trenera. */
+  status: "approved" | "derived";
 }
-const eq = (from: string, to: string, slotFn: string, rationalePl: string): SwapRelation => ({ from, to, slotFn, scope: "equivalent_for_slot", rationalePl, dosePolicy: "represcribe" });
-const st = (from: string, to: string, slotFn: string, rationalePl: string, scope: SwapScope = "changes_stimulus"): SwapRelation => ({ from, to, slotFn, scope, rationalePl, dosePolicy: "represcribe" });
+const eq = (from: string, to: string, slotFn: string, rationalePl: string): SwapRelation => ({ from, to, slotFn, scope: "equivalent_for_slot", rationalePl, dosePolicy: "represcribe", status: "approved" });
+const st = (from: string, to: string, slotFn: string, rationalePl: string, scope: SwapScope = "changes_stimulus"): SwapRelation => ({ from, to, slotFn, scope, rationalePl, dosePolicy: "represcribe", status: "approved" });
 
-export const SWAPS: SwapRelation[] = [
+const APPROVED: SwapRelation[] = [
   eq("back-squat", "goblet-squat", "squat_main", "Ten sam wzorzec przysiadu, lżejszy ciężar."),
   eq("back-squat", "step-up", "squat_main", "Siła nóg jednostronnie, bez sztangi."),
   eq("goblet-squat", "step-up", "squat_main", "Siła nóg jednostronnie."),
@@ -53,6 +56,23 @@ export const SWAPS: SwapRelation[] = [
   st("copenhagen", "side-plank", "adductor_core", "Zmienia pracę przywodzicieli na stabilizację boczną tułowia."),
   st("cod-turnover", "deceleration", "cod", "Zmienia zmianę kierunku na samo hamowanie.", "changes_stimulus"),
 ];
+
+const NO_DERIVE = /^(conditioning|reactive|max_speed|speed_exposure)/;
+/** Wyprowadzone zamienniki równoważne: ta sama funkcja slotu, rodzina, rodzaj skurczu, typ recepty i jednostka. Najpierw lżejsze (łatwiej spełniają wymagania). */
+function derive(approved: SwapRelation[]): SwapRelation[] {
+  const have = new Set(approved.map((r) => `${r.from}>${r.to}`));
+  const vs = Object.values(VARIANTS).sort((a, b) => a.cns - b.cns || a.id.localeCompare(b.id));
+  const out: SwapRelation[] = [];
+  for (const a of vs) for (const b of vs) {
+    if (a.id === b.id || have.has(`${a.id}>${b.id}`)) continue;
+    if (a.family !== b.family || a.contraction !== b.contraction || a.allowedPrescriptionTypes[0] !== b.allowedPrescriptionTypes[0] || (a.unit ?? "reps") !== (b.unit ?? "reps")) continue;
+    const fn = a.functions.find((f) => b.functions.includes(f) && !NO_DERIVE.test(f));
+    if (!fn) continue;
+    out.push({ from: a.id, to: b.id, slotFn: fn, scope: "equivalent_for_slot", rationalePl: "Ten sam cel w tym miejscu sesji (do przeglądu trenera).", dosePolicy: "represcribe", status: "derived" });
+  }
+  return out;
+}
+export const SWAPS: SwapRelation[] = [...APPROVED, ...derive(APPROVED)];
 
 export const swapsFrom = (id: string): SwapRelation[] => SWAPS.filter((s) => s.from === id);
 export const findSwap = (from: string, to: string, slotFn?: string): SwapRelation | undefined =>

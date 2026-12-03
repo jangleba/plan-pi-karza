@@ -1,34 +1,10 @@
-import compact from "./data/research-catalog.compact.json";
-import registry from "./data/source-registry.json";
-import { LEGACY_TO_RESEARCH, VARIANTS } from "./variants";
-import type { ExerciseVariant, ReviewStatus, SetupOption } from "./types";
+import { LEGACY_TO_RESEARCH, LEGACY_VARIANTS, PUBLISHED_RESEARCH, VARIANTS } from "./variants";
+import { RESEARCH, SOURCES, SOURCE_TAGS, SOURCE_IDS, expandCatalog, sourcesForTags, type ResearchRecord } from "./researchData";
+import type { ExerciseVariant, ReviewStatus } from "./types";
 
-/** Rekord źródłowego katalogu badawczego po rozpakowaniu `{...defaults, ...record}` (niezależne kopie). */
-export interface ResearchRecord {
-  id: string; nameEn: string; namePl: string; module: string; family: string; variantOf: string | null;
-  primaryAdaptation: string; skillDemand: "foundation" | "practised" | "advanced"; prerequisites: string[];
-  supervision: "standard" | "qualified_required"; programmingUnit: string; minimumAge: number; evidenceScope: string;
-  sourceTags: string[]; reviewStatus: "research_candidate"; mediaStatus: string; autoPublish: false;
-  partnerRequirement: string; roleHints: string[]; parameterRequirements: string[]; contractionTypeHint: string;
-  doseCountingRequirements: string[]; setupOptions: SetupOption[];
-}
-interface Compact { recordCount: number; defaults: Record<string, unknown>; exercises: Array<Record<string, unknown>> }
+export { RESEARCH, SOURCES, SOURCE_TAGS, expandCatalog, sourcesForTags };
+export type { ResearchRecord };
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
-
-export function expandCatalog(c: Compact = compact as unknown as Compact): ResearchRecord[] {
-  return c.exercises.map((r) => ({ ...clone(c.defaults), ...clone(r) }) as unknown as ResearchRecord);
-}
-export const RESEARCH: ResearchRecord[] = expandCatalog();
-export const SOURCES = registry.sources;
-export const SOURCE_TAGS: Record<string, string[]> = registry.catalogTagMap;
-
-const SOURCE_IDS = new Set(registry.sources.map((s) => s.id));
-/** Tag katalogu → konkretne źródła; tag będący ID źródła wskazuje to źródło, pusta lista = jawny brak przypisania. */
-export function sourcesForTags(tags: string[]): string[] {
-  const out = new Set<string>();
-  for (const t of tags) for (const s of SOURCE_TAGS[t] ?? (SOURCE_IDS.has(t) ? [t] : [])) out.add(s);
-  return [...out];
-}
 
 /** Spójność: unikalne ID, istniejące odwołania variantOf, brak cykli, wszystkie wpisy to kandydaci z autoPublish=false. */
 export function validateCatalog(rows: ResearchRecord[] = RESEARCH): string[] {
@@ -63,29 +39,36 @@ export function candidateToVariant(r: ResearchRecord): ExerciseVariant {
     cns: 2, loaded: false, loadConvention: "unknown",
   };
 }
-export const CANDIDATES: Record<string, ExerciseVariant> = Object.fromEntries(RESEARCH.map((r) => [r.id, candidateToVariant(r)]));
+const PUBLISHED_IDS = new Set(PUBLISHED_RESEARCH.map((v) => v.id));
+const MERGED_IDS = new Set(Object.values(LEGACY_TO_RESEARCH).filter((x): x is string => !!x));
+/** Kandydaci, którzy NIE weszli do puli (mobilność, scalone duplikaty, bez treści). */
+export const CANDIDATES: Record<string, ExerciseVariant> = Object.fromEntries(RESEARCH.filter((r) => !PUBLISHED_IDS.has(r.id)).map((r) => [r.id, candidateToVariant(r)]));
 
 export interface CatalogReport {
-  active: number; candidates: number; byModule: Record<string, number>; baseRecords: number; variants: number;
+  /** Pula produkcyjna razem i w podziale. */
+  active: number; legacy: number; publishedResearch: number; extensions: number;
+  candidates: number; byModule: Record<string, number>; baseRecords: number; variants: number;
   mergedDuplicates: Array<{ legacyId: string; researchId: string }>;
   legacyWithoutCandidate: string[];
-  researchOnly: number;
-  /** Brakujące treści kandydatów: wszystkie – po imporcie żaden nie ma instrukcji, mediów ani recept. */
-  missing: { instructions: number; media: number; prescriptions: number; noSourceTags: number };
+  /** Kandydaci poza pulą: mobilność i scalone duplikaty. */
+  notPublished: number; notPublishedByModule: Record<string, number>;
+  missing: { media: number; trainerReview: number; relations: number; noSourceTags: number };
   emptySourceTags: string[];
 }
 export function catalogReport(): CatalogReport {
   const byModule: Record<string, number> = {};
   for (const r of RESEARCH) byModule[r.module] = (byModule[r.module] ?? 0) + 1;
   const merged = Object.entries(LEGACY_TO_RESEARCH).filter(([, r]) => r && RESEARCH.some((x) => x.id === r)).map(([legacyId, r]) => ({ legacyId, researchId: r! }));
-  const mergedIds = new Set(merged.map((m) => m.researchId)); // jeden kandydat = jedna pozycja produkcyjna
+  const np: Record<string, number> = {};
+  for (const r of RESEARCH) if (!PUBLISHED_IDS.has(r.id) && !MERGED_IDS.has(r.id)) np[r.module] = (np[r.module] ?? 0) + 1;
   return {
-    active: Object.keys(VARIANTS).length, candidates: RESEARCH.length, byModule,
+    active: Object.keys(VARIANTS).length, legacy: Object.keys(LEGACY_VARIANTS).length, publishedResearch: PUBLISHED_RESEARCH.length, extensions: Object.keys(VARIANTS).length - Object.keys(LEGACY_VARIANTS).length - PUBLISHED_RESEARCH.length,
+    candidates: RESEARCH.length, byModule,
     baseRecords: RESEARCH.filter((r) => !r.variantOf).length, variants: RESEARCH.filter((r) => r.variantOf).length,
     mergedDuplicates: merged,
     legacyWithoutCandidate: Object.entries(LEGACY_TO_RESEARCH).filter(([, r]) => !r).map(([id]) => id),
-    researchOnly: RESEARCH.length - mergedIds.size,
-    missing: { instructions: RESEARCH.length, media: RESEARCH.length, prescriptions: RESEARCH.length, noSourceTags: RESEARCH.filter((r) => r.sourceTags.length === 0).length },
+    notPublished: Object.keys(CANDIDATES).length - MERGED_IDS.size, notPublishedByModule: np,
+    missing: { media: Object.keys(VARIANTS).length - Object.keys(LEGACY_VARIANTS).length, trainerReview: PUBLISHED_RESEARCH.length, relations: PUBLISHED_RESEARCH.length, noSourceTags: RESEARCH.filter((r) => r.sourceTags.length === 0).length },
     emptySourceTags: RESEARCH.filter((r) => r.sourceTags.length === 0).map((r) => r.id),
   };
 }

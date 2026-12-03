@@ -1,4 +1,7 @@
 import { EXERCISES } from "../library";
+import { RESEARCH } from "./researchData";
+import { publishResearch } from "./publish";
+import { EXTENSIONS } from "./extensions";
 import { INFO } from "../../exercises/info";
 import type { Contraction, ExerciseVariant, Laterality, LoadConvention, Role, RxType } from "./types";
 
@@ -79,6 +82,8 @@ export const LEGACY_TO_RESEARCH: Record<string, string | null> = Object.fromEntr
   Object.keys(META).map((id) => [id, META[id]!.research ?? null]),
 );
 
+const LOWER_PATTERNS = new Set(["squat", "hinge", "jump", "calf", "hipflexor", "cod", "sprint", "drill", "power"]);
+const LOWER_FAMILIES = new Set(["knee_extension", "hip_extension", "adduction", "calf_ankle", "knee_flexion", "hip_flexion", "split"]);
 const SETUP_NONE = [{ equipmentAllOf: [], environmentAllOf: [], people: [] }];
 
 function build(id: string): ExerciseVariant | null {
@@ -101,11 +106,23 @@ function build(id: string): ExerciseVariant | null {
     media: info ? { id: info.anim, version: 1, reviewed: true } : undefined,
     evidence: (m.sec ?? []).map((s) => ({ sourceId: s, scope: "family_inference" as const, limitations: ["Wynik dotyczy programu, nie tego wariantu i dawki."] })),
     cns: e.cns, loaded: e.loaded, loadConvention: m.conv ?? "bodyweight", grants: m.grants,
+    lowerBody: m.pat.some((p) => LOWER_PATTERNS.has(p)) || LOWER_FAMILIES.has(m.fam) || m.fn.includes("iso_knee") || m.fn.includes("iso_hip"),
+    failureSafe: m.rx === "strength" && (m.c ?? "dynamic") === "dynamic" && !(m.setup ?? []).flat().some((t) => ["barbell", "rack", "trap_bar"].includes(t)) && e.cns < 3 && !m.fn.includes("power_block"),
   };
 }
 
-export const VARIANTS: Record<string, ExerciseVariant> = Object.fromEntries(
+/** Pozycje z notatek trenera (ID bez zmian). */
+export const LEGACY_VARIANTS: Record<string, ExerciseVariant> = Object.fromEntries(
   Object.keys(META).map((id) => [id, build(id)]).filter((x): x is [string, ExerciseVariant] => !!x[1]),
 );
+const MERGED = new Set(Object.values(LEGACY_TO_RESEARCH).filter((x): x is string => !!x));
+/** Kandydaci badawczy z kompletną treścią (poza duplikatami pozycji obecnych i mobilnością), do przeglądu trenera. */
+export const PUBLISHED_RESEARCH = publishResearch(RESEARCH, MERGED);
+/** Pula produkcyjna: notatki trenera + dopuszczone kandydaci + uzupełnienia BallWise (gumy, hantle). */
+export const VARIANTS: Record<string, ExerciseVariant> = {
+  ...LEGACY_VARIANTS,
+  ...Object.fromEntries(PUBLISHED_RESEARCH.map((v) => [v.id, v])),
+  ...Object.fromEntries(EXTENSIONS.map((v) => [v.id, v])),
+};
 
 export const getVariant = (id: string, pool: Record<string, ExerciseVariant> = VARIANTS): ExerciseVariant | undefined => pool[id];

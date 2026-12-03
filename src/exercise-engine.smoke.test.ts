@@ -49,3 +49,20 @@ it("zamiana i usunięcie działają z listy „Zmień” i przetrwają ponowne o
   await render();
   expect(document.body.querySelectorAll('[aria-label^="Zmień:"]').length).toBe(n - 1);
 });
+
+it("cel „masa mięśniowa” poza sezonem daje szablon hipertrofii z ćwiczeniami z gumami po deklaracji sprzętu", async () => {
+  const { GearPicker } = await import("./GearPicker");
+  await act(async () => root.render(createElement(GearPicker)));
+  await click("Mini guma");
+  await click("Długie gumy");
+  await click("Punkt zaczepienia gumy");
+  expect(loadExerciseState().declared.equipment).toEqual(expect.arrayContaining(["light_band", "band", "secure_anchor"]));
+  await act(async () => root.unmount());
+  root = createRoot(host);
+  const d = { ...day, date: "2026-11-25" };
+  await act(async () => root.render(createElement(SessionSheet, { day: d, checkIn, checkedIn: true, weekInCycle: 3, level: "intermediate", position: "pomocnik", hasGym: false, equipment: ["bodyweight"], age: 20, season: "offseason", goal: "hypertrophy", onClose: () => {} })));
+  const text = document.body.textContent ?? "";
+  expect(text).toMatch(/Masa mięśniowa/);
+  await click("Umiem to i mam sprzęt");
+  expect(document.body.textContent).toMatch(/7–12/);
+});

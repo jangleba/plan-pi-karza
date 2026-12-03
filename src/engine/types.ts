@@ -37,7 +37,7 @@ export interface DayPlan {
 /** Moment w sezonie. */
 export type Season = "preseason" | "inseason" | "offseason";
 /** Cel zawodnika na sezon. */
-export type SeasonGoal = "speed" | "strength" | "endurance" | "return";
+export type SeasonGoal = "speed" | "strength" | "endurance" | "return" | "hypertrophy";
 
 export interface WeekInput {
   /** Poniedziałek tygodnia, ISO. */

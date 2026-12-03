@@ -93,6 +93,10 @@ export const EXERCISES: Record<string, Exercise> = Object.fromEntries(
 export interface Item {
   /** Stabilny identyfikator pozycji w sesji (silnik ćwiczeń); brak = klucz z pozycji. */
   id?: string;
+  /** Kolejne ćwiczenia, które mogą pełnić to miejsce (po `exerciseId`); kolejność = preferencja. */
+  prefer?: string[];
+  /** Hipertrofia: dawka 7–12 powt. blisko upadku, liczona przez silnik (wiek, bezpieczeństwo upadku). */
+  hyp?: boolean;
   exerciseId: string;
   sets: number;
   /** Tekst powtórzeń, np. "3", "30 m", "5 / stronę". */

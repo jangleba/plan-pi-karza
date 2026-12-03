@@ -1,5 +1,5 @@
 import type { Equipment, Position } from "../profile";
-import type { Level } from "../types";
+import type { Level, Phase as MatchPhase, Season, SeasonGoal, SessionVariant } from "../types";
 
 /** Warstwa 1–2: definicja i wariant wykonania. Warstwa 3: recepta (Rx). Warstwa 4: wykonanie (ExerciseEvent, history.ts). */
 export type Role = "preparation" | "skill" | "main_stimulus" | "accessory" | "conditioning";
@@ -44,14 +44,20 @@ export interface ExerciseVariant {
   loadConvention: LoadConvention;
   /** Kody kompetencji (np. familiar_*), które daje potwierdzone wykonanie tego wariantu w aplikacji. */
   grants?: string[];
+  /** Bezpieczne do pracy do upadku (maszyny, hantle, gumy, masa ciała) – nigdy sztanga na plecach/ławce ani ruchy balistyczne. */
+  failureSafe?: boolean;
+  /** Jednostka pracy z katalogu (reps/seconds/metres/mixed). */
+  unit?: "reps" | "seconds" | "metres" | "mixed";
+  /** Ruch dolnych partii ciała (do wersji „tylko góra” i lekkich dni przy meczu). */
+  lowerBody?: boolean;
 }
 
 /* ---------- recepty (rozłączna unia) ---------- */
 interface RxBase { sets: number; restS?: number; perSide?: boolean; /** Tekst pokazywany zawodnikowi; jeśli brak, powstaje z pól. */ text?: string }
 export type Rx =
-  | (RxBase & { type: "strength"; reps: number; load: { convention: LoadConvention; pctRM?: [number, number] }; tempo?: string; rir?: number })
+  | (RxBase & { type: "strength"; reps: number; load: { convention: LoadConvention; pctRM?: [number, number] }; tempo?: string; rir?: number; repsRange?: [number, number]; lastSetToFailure?: boolean })
   | (RxBase & { type: "isometric"; mode: "yielding" | "overcoming"; position: string; holdS: number; trials: number; effort: "submax" | "max" })
-  | (RxBase & { type: "plyometric"; trials: number; takeoff: "one_leg" | "two_leg" | "alternating"; landing: "stick" | "rebound"; direction: "vertical" | "horizontal" | "lateral"; category: "landing" | "ankle" | "vertical" | "horizontal" | "reactive" })
+  | (RxBase & { type: "plyometric"; trials: number; takeoff: "one_leg" | "two_leg" | "alternating"; landing: "stick" | "rebound"; direction: "vertical" | "horizontal" | "lateral"; category: "landing" | "ankle" | "vertical" | "horizontal" | "reactive" | "throw" })
   | (RxBase & { type: "sprint"; reps: number; runInM: number; workM: number; runOutM: number; intensityBasis: "perceived" | "measured_mss"; resistance?: { method: "band" | "sled" | "hill"; calibrated: false } })
   | (RxBase & { type: "cod"; trials: number; sides: "both" | "one"; entry: "submax" | "near_max"; stopZoneM: number; angleDeg?: number })
   | (RxBase & { type: "conditioning"; workS: number; restWorkS: number; intervals: number; intensityBasis: "perceived" | "measured_mas" });
@@ -80,6 +86,13 @@ export interface AthleteContext {
   seed: string;
   weekInCycle: number;
   minutesAvailable?: number;
+  /** Kontekst sezonu i dnia (opcjonalny: brak = bez dodatkowych reguł). */
+  season?: Season;
+  goal?: SeasonGoal;
+  goal2?: SeasonGoal;
+  mdPhase?: MatchPhase;
+  sessionVariant?: SessionVariant;
+  weekLoad?: "ok" | "high" | "veryHigh";
 }
 
 export interface Slot {
@@ -91,6 +104,8 @@ export interface Slot {
   blockTitle?: string;
   /** Drabinka trudności (kolejne szczeble zastępują się w dół). */
   ladder?: boolean;
+  /** Pozycja hipertroficzna: rotuje między dopuszczonymi ćwiczeniami tej funkcji (poza sezonem). */
+  rotate?: boolean;
 }
 
 export interface Selection {

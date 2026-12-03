@@ -1,7 +1,7 @@
 import { LADDERS } from "../bodyweight";
 import type { Block, Item, SessionTemplate } from "../library";
 import { qualify, type Qualification } from "./qualify";
-import { POLICY_VERSION, formatRx, prescribe, rxFromItem } from "./rx";
+import { POLICY_VERSION, formatRx, prescribe, rxFromItem, rxNote } from "./rx";
 import { SWAPS, swapsFrom } from "./swaps";
 import { VARIANTS } from "./variants";
 import type { AthleteContext, ExerciseVariant, GeneratedSession, Omitted, RxPhase, PlannedBlock, PlannedItem, Selection, Slot } from "./types";
@@ -34,7 +34,8 @@ export function slotFor(template: SessionTemplate, bi: number, ii: number, item:
   }
   const fn = FN_OVERRIDE[`${template.id}:${item.exerciseId}`] ?? v.functions[0] ?? "unknown";
   const equiv = swapsFrom(item.exerciseId).filter((s) => s.scope === "equivalent_for_slot" && s.slotFn === fn).map((s) => s.to);
-  return { id, fn, role: v.roles[0] ?? "accessory", preferred: [item.exerciseId, ...equiv], blockTitle: template.blocks[bi]?.title };
+  const preferred = [...new Set([item.exerciseId, ...(item.prefer ?? []), ...equiv])].filter((x) => !!pool[x]);
+  return { id, fn, role: v.roles[0] ?? "accessory", preferred, blockTitle: template.blocks[bi]?.title, ...(item.hyp ? { rotate: true } : {}) };
 }
 
 export interface Eligibility { eligible: ExerciseVariant[]; rejected: Array<{ variantId: string; code: string; messagePl: string; q: Extract<Qualification, { ok: false }> }> }
@@ -46,7 +47,10 @@ export function getEligibleExercises(ctx: AthleteContext, slot: Slot, pool: Pool
   for (const id of ids) {
     const v = pool[id];
     if (!v) continue;
-    const q = qualify(v, ctx);
+    let q = qualify(v, ctx);
+    // w sezonie nie wprowadzamy nowych ciężkich ruchów poza pierwszym wyborem szablonu (utrzymanie, nie przeciążanie nowością)
+    if (q.ok && ctx.season === "inseason" && id !== slot.preferred[0] && (v.cns === 3 || v.contraction === "eccentric_emphasis") && !ctx.familiarVariants.includes(id))
+      q = { ok: false, code: "new_heavy_in_season", messagePl: "W sezonie nie wprowadzamy nowych ciężkich ruchów." };
     if (q.ok) out.eligible.push(v);
     else out.rejected.push({ variantId: id, code: q.code, messagePl: q.messagePl, q });
   }
@@ -63,8 +67,10 @@ export function chooseVariant(ctx: AthleteContext, slot: Slot, elig: Eligibility
   const rank = (v: ExerciseVariant) => { const i = slot.preferred.indexOf(v.id); return i === -1 ? 1000 : i; };
   const prefer = (v: ExerciseVariant) => (ctx.prefs[v.id]?.mode === "prefer" ? 0 : 1);
   const tie = (v: ExerciseVariant) => fnv(`${ctx.seed}|${rotationIndex(ctx)}|${slot.id}|${v.id}`);
-  const rotating = !slot.ladder && (ROTATION_POLICY.rotatingRoles as readonly string[]).includes(slot.role);
-  const top = pool.filter((v) => slot.preferred.includes(v.id));
+  const rotating = !slot.ladder && ((ROTATION_POLICY.rotatingRoles as readonly string[]).includes(slot.role) || !!slot.rotate);
+  // różnorodność poza sezonem: także inne dopuszczone ćwiczenia tej funkcji, nie cięższe niż pierwszy wybór; w sezonie tylko preferowane
+  const cap = VARIANTS[slot.preferred[0] ?? ""]?.cns ?? 3;
+  const top = pool.filter((v) => slot.preferred.includes(v.id) || (ctx.season !== "inseason" && v.cns <= cap && v.roles.some((r) => r === slot.role || r === "accessory")));
   if (rotating && top.length > 1) {
     const sorted = [...top].sort((a, b) => prefer(a) - prefer(b) || tie(a) - tie(b) || a.id.localeCompare(b.id));
     const v = sorted[0]!;
@@ -103,7 +109,9 @@ export function generateSession(ctx: AthleteContext, template: SessionTemplate, 
       }
       used.add(pick.v.id);
       const same = pick.v.id === item.exerciseId;
-      const rx = same ? rxFromItem(item, pick.v) : prescribe(pick.v, slot.role, phase);
+      const young = ctx.age < 18;
+      const hypRx = item.hyp && pick.v.allowedPrescriptionTypes[0] === "strength";
+      const rx = hypRx ? prescribe(pick.v, slot.role, phase, { hyp: true, young, sets: item.sets }) : same ? rxFromItem(item, pick.v) : prescribe(pick.v, slot.role, phase, { young });
       const selId = `sel:${itemId}`;
       selections[selId] = { id: selId, itemId, slotId: slot.id, variantId: pick.v.id, code: pick.code, reasonPl: pick.reasonPl, rejected: elig.rejected.map((r) => ({ variantId: r.variantId, code: r.code })), policyVersion: POLICY_VERSION, seed: ctx.seed };
       items.push({ itemId, slot, variantId: pick.v.id, variantVersion: pick.v.version, rx, ...(same && item.note ? { note: item.note } : {}), selectionId: selId });
@@ -145,7 +153,7 @@ export function toBlocks(session: GeneratedSession): Block[] {
     title: b.title,
     items: b.items.map((i): Item => ({
       id: i.itemId, exerciseId: i.variantId, sets: i.rx.sets, reps: formatRx(i.rx),
-      ...(i.note ? { note: i.note } : {}),
+      ...((i.note ?? rxNote(i.rx)) ? { note: (i.note ?? rxNote(i.rx))! } : {}),
       ...(i.rx.type === "strength" && i.rx.load.pctRM ? { pctRM: i.rx.load.pctRM } : {}),
     })),
   }));

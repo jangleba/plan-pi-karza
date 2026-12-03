@@ -34,6 +34,7 @@ export const POSITIONS: Array<[Position, string]> = [
 export const GOALS: Array<[SeasonGoal, string, string]> = [
   ["speed", "Szybkość", "Szybsze starty i zrywy. + trening sprintu, gdy w tygodniu zostaje wolny dzień."],
   ["strength", "Siła", "Wygrywanie pojedynków. + trening siłowy, gdy w tygodniu zostaje wolny dzień."],
+  ["hypertrophy", "Masa mięśniowa", "Większa objętość w przygotowaniu i poza sezonem; w sezonie utrzymanie. + trening siłowy, gdy w tygodniu zostaje wolny dzień."],
   ["endurance", "Wytrzymałość", "Siły na całe spotkanie. + bieganie, gdy w tygodniu zostaje wolny dzień."],
   ["return", "Powrót po przerwie", "Spokojne wejście w rytm: pierwsze dwa tygodnie są lżejsze."],
 ];

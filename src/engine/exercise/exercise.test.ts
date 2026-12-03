@@ -13,8 +13,11 @@ import { suggestProgression } from "./progression";
 import { qualify } from "./qualify";
 import { replayOps } from "./planStore";
 import { SWAPS, validateSwaps } from "./swaps";
-import { VARIANTS } from "./variants";
+import { LEGACY_VARIANTS, PUBLISHED_RESEARCH, VARIANTS } from "./variants";
 import { validateSessionAndWeek } from "./week";
+import { GEAR } from "./gear";
+import { GOAL_TEMPLATES, pickStrengthTemplate } from "./templates";
+import { formatRx } from "./rx";
 import type { AthleteContext, ExerciseVariant } from "./types";
 
 const canon = (x: unknown): unknown => Array.isArray(x) ? x.map(canon) : x && typeof x === "object" ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, canon((x as Record<string, unknown>)[k])])) : x;
@@ -58,10 +61,12 @@ describe("katalog badawczy", () => {
   });
   it("kandydaci nie wchodzą do puli produkcyjnej i nie przechodzą kwalifikacji", () => {
     for (const id of Object.keys(CANDIDATES)) expect(VARIANTS[id]).toBeUndefined();
+    expect(Object.keys(CANDIDATES).filter((id) => RESEARCH.find((r) => r.id === id)!.module === "dynamic_mobility")).toHaveLength(20); // mobilność nie weszła do puli
     expect(qualify(CANDIDATES["research-goblet-squat"]!, fullCtx())).toMatchObject({ ok: false, code: "not_published" });
     const slot = { id: "t", fn: "squat_main", role: "main_stimulus" as const, preferred: ["back-squat"] };
     const e = getEligibleExercises(fullCtx(), slot, { ...VARIANTS, ...CANDIDATES });
-    expect(e.eligible.every((v) => !v.id.startsWith("research-"))).toBe(true);
+    expect(e.eligible.every((v) => !!VARIANTS[v.id] || !v.id.startsWith("research-"))).toBe(true);
+    expect(e.eligible.map((v) => v.id)).not.toContain("research-barbell-back-squat"); // scalony duplikat zostaje kandydatem
   });
   it("mapowanie legacy → badawcze wskazuje istniejące rekordy; zbiorcze skip A/B/D nie jest scalone", () => {
     const rep = catalogReport();
@@ -74,9 +79,12 @@ describe("katalog badawczy", () => {
 });
 
 describe("pula produkcyjna", () => {
-  it("55 ruchów, kompletna treść, relacje zamian spójne", () => {
-    expect(Object.keys(VARIANTS)).toHaveLength(55);
-    for (const v of Object.values(VARIANTS)) { expect(v.contentStatus, v.id).toBe("complete"); expect(v.instructionsPl.length).toBeGreaterThan(0); }
+  it("pula: 55 pozycji trenera + 184 dopuszczone kandydaci + 16 uzupełnień, wszystkie z treścią; kandydaci bez treści nie wchodzą", () => {
+    expect(Object.keys(LEGACY_VARIANTS)).toHaveLength(55);
+    expect(PUBLISHED_RESEARCH).toHaveLength(184);
+    expect(Object.keys(VARIANTS)).toHaveLength(255);
+    for (const v of Object.values(VARIANTS)) { expect(v.contentStatus, v.id).toBe("complete"); expect(v.instructionsPl.length, v.id).toBeGreaterThan(0); expect(v.functions.length, v.id).toBeGreaterThan(0); }
+    for (const v of PUBLISHED_RESEARCH) { expect(v.reviewStatus).toBe("reviewed"); expect(v.media).toBeUndefined(); } // przygotowane do przeglądu trenera; bez cudzych animacji
     expect(validateSwaps(VARIANTS)).toEqual([]);
   });
   it("Nordic/RDL/bridge nie są zamiennikami równoważnymi", () => {
@@ -340,5 +348,78 @@ describe("tydzień, ekspozycje i pomiary", () => {
   it("kontekst z historii: klub nieznany nie jest zerem (brak liczników klubu)", () => {
     const c = buildContext(declare(emptyState(), "equipment", ["kettlebell"]), { age: 17, level: "beginner", equipment: ["bodyweight"], weekInCycle: 1 });
     expect(c.declared.equipment).toContain("kettlebell");
+  });
+});
+
+describe("cele, sezon, zmęczenie i sprzęt", () => {
+  it("szablony celowe odwołują się do istniejących ćwiczeń i w pełnym profilu nic z nich nie odpada", () => {
+    for (const t of GOAL_TEMPLATES) {
+      for (const b of t.blocks) for (const i of b.items) for (const id of [i.exerciseId, ...(i.prefer ?? [])]) expect(VARIANTS[id], `${t.id}: ${id}`).toBeDefined();
+      const s = generateSession(fullCtx(), t, { date: "2026-11-24", deload: false });
+      expect(s.omitted, t.id).toEqual([]);
+      expect(allItems(s).length).toBeGreaterThanOrEqual(t.blocks.reduce((a, b) => a + b.items.length, 0));
+    }
+  });
+  it("hipertrofia: 7–12 powtórzeń; do upadku tylko bezpieczne ćwiczenia i tylko dorośli; 16–17 lat zapas powtórzeń", () => {
+    const hyp = GOAL_TEMPLATES.find((t) => t.id === "hyp-lower")!;
+    const adult = allItems(generateSession(fullCtx({ age: 25 }), hyp, { date: "d", deload: false }));
+    const young = allItems(generateSession(fullCtx({ age: 16 }), hyp, { date: "d", deload: false }));
+    const strengthHyp = (xs: typeof adult) => xs.filter((i) => i.rx.type === "strength" && i.rx.repsRange);
+    expect(strengthHyp(adult).length).toBeGreaterThan(3);
+    for (const i of strengthHyp(adult)) { expect(formatRx(i.rx)).toMatch(/7–12/); if (i.rx.type === "strength" && i.rx.lastSetToFailure) expect(VARIANTS[i.variantId]!.failureSafe).toBe(true); }
+    expect(strengthHyp(adult).some((i) => i.rx.type === "strength" && i.rx.lastSetToFailure)).toBe(true);
+    for (const i of strengthHyp(young)) { expect(i.rx.type === "strength" && i.rx.lastSetToFailure).toBeFalsy(); expect(i.rx.type === "strength" && i.rx.rir).toBe(2); }
+    // sztanga z plecami / ławki bez asekuracji nigdy nie jest „do upadku”
+    for (const id of ["research-barbell-hip-thrust", "back-squat", "bench-press", "hang-power-clean", "kb-swing"]) expect(VARIANTS[id]!.failureSafe).toBeFalsy();
+  });
+  it("wybór szablonu: powrót, hipertrofia poza sezonem i w sezonie, drugi cel jako blok, domyślnie notatki trenera", () => {
+    const base = { weekInCycle: 1, hasGym: true, level: "intermediate" as const, date: "2026-11-24" };
+    expect(pickStrengthTemplate({ ...base, goal: "return" }).template.id).toBe("strength-return");
+    expect(pickStrengthTemplate({ ...base, goal: "hypertrophy", season: "inseason" }).template.id).toBe("strength-maintenance");
+    expect(["hyp-lower", "hyp-upper"]).toContain(pickStrengthTemplate({ ...base, goal: "hypertrophy", season: "offseason" }).template.id);
+    expect(pickStrengthTemplate({ ...base, goal: "hypertrophy", season: "preseason", sessionVariant: "upper" }).template.id).toBe("hyp-upper");
+    expect(pickStrengthTemplate({ ...base, goal: "strength", goal2: "hypertrophy", season: "preseason" }).template.blocks.at(-1)!.title).toBe("Hipertrofia (uzupełnienie)");
+    expect(pickStrengthTemplate({ ...base, goal: "strength", goal2: "hypertrophy", season: "inseason" }).template.id).toBe("strength-volume");
+    expect(pickStrengthTemplate({ ...base, goal: "speed" }).template.id).toBe("strength-volume");
+  });
+  it("w sezonie nie wchodzą nowe ciężkie ruchy poza pierwszym wyborem; znane już tak", () => {
+    const slot = { id: "t", fn: "squat_main", role: "main_stimulus" as const, preferred: ["goblet-squat"] };
+    const inSeason = fullCtx({ season: "inseason" });
+    const e = getEligibleExercises(inSeason, slot);
+    expect(e.eligible.map((v) => v.id)).not.toContain("research-barbell-front-squat");
+    expect(e.rejected.find((r) => r.variantId === "research-barbell-front-squat")?.code).toBe("new_heavy_in_season");
+    expect(getEligibleExercises(fullCtx({ season: "inseason", familiarVariants: ["research-barbell-front-squat"] }), slot).eligible.map((v) => v.id)).toContain("research-barbell-front-squat");
+    expect(getEligibleExercises(fullCtx({ season: "preseason" }), slot).eligible.map((v) => v.id)).toContain("research-barbell-front-squat");
+  });
+  it("okolice meczu i dzień po meczu: lżejsze wersje dolnych partii, tylko góra", () => {
+    expect(qualify(VARIANTS["back-squat"]!, fullCtx({ mdPhase: "MD+1" }))).toMatchObject({ ok: false, code: "near_match" });
+    expect(qualify(VARIANTS["goblet-squat"]!, fullCtx({ mdPhase: "MD+1" }))).toEqual({ ok: true });
+    expect(qualify(VARIANTS["back-squat"]!, fullCtx({ mdPhase: "MD-3" }))).toEqual({ ok: true });
+    expect(qualify(VARIANTS["goblet-squat"]!, fullCtx({ sessionVariant: "upper" }))).toMatchObject({ ok: false, code: "upper_only" });
+    expect(qualify(VARIANTS["db-bench-press"]!, fullCtx({ sessionVariant: "upper" }))).toEqual({ ok: true });
+    const s = generateSession(fullCtx({ mdPhase: "MD+1" }), intensity, { date: "d", deload: false });
+    expect(allItems(s).map((i) => i.variantId)).not.toContain("back-squat");
+  });
+  it("obciążenie tygodnia obniża dawkę i rodzaj ćwiczeń tak jak check-in", () => {
+    const c = fullCtx({ weekLoad: "veryHigh" });
+    const s = adaptPlanned(generateSession(c, intensity, { date: "d", deload: false }), OK_CHECK, false, c, "intensity");
+    expect(allItems(s).map((i) => i.variantId)).not.toContain("hang-power-clean");
+    expect(s.notes.join(" ")).toMatch(/obciążenie tego tygodnia/);
+    const none = adaptPlanned(generateSession(fullCtx(), intensity, { date: "d", deload: false }), OK_CHECK, false, fullCtx(), "intensity");
+    expect(none.notes.join(" ")).not.toMatch(/Mniej serii/);
+  });
+  it("gumy i sprzęt wchodzą tylko po deklaracji zawodnika", () => {
+    const v = VARIANTS["ext-banded-glute-bridge"]!;
+    const comps = setCompetences(emptyState(), v.prerequisites, "self_assessed", "d").competences;
+    const without = ctx0({ competences: comps });
+    expect(qualify(v, without)).toMatchObject({ ok: false, code: "no_setup" });
+    const tokens = GEAR.find((g) => g.id === "mini-band")!.tokens;
+    expect(qualify(v, ctx0({ competences: comps, declared: { equipment: tokens, environment: [], people: [] } }))).toEqual({ ok: true });
+  });
+  it("zamienniki wyprowadzone są oznaczone do przeglądu i nie łączą różnych funkcji", () => {
+    const derived = SWAPS.filter((s) => s.status === "derived");
+    expect(derived.length).toBeGreaterThan(100);
+    for (const s of derived) { const a = VARIANTS[s.from]!, b = VARIANTS[s.to]!; expect(a.functions.includes(s.slotFn) && b.functions.includes(s.slotFn)).toBe(true); expect(a.family).toBe(b.family); }
+    expect(derived.some((s) => s.from === "nordic-curl" && s.to === "sl-rdl-bw")).toBe(false);
   });
 });

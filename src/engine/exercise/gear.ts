@@ -1,0 +1,27 @@
+/** Sprzęt zadeklarowany przez zawodnika (małe pytanie w onboardingu i ustawieniach). Nic nie jest dopisywane domyślnie. */
+export interface GearItem { id: string; label: string; kind: "equipment" | "people"; tokens: string[] }
+export const GEAR: GearItem[] = [
+  { id: "mini-band", label: "Mini guma (nad kolana)", kind: "equipment", tokens: ["light_band"] },
+  { id: "long-band", label: "Długie gumy oporowe", kind: "equipment", tokens: ["band", "heavy_band"] },
+  { id: "assist-band", label: "Guma do podciągania", kind: "equipment", tokens: ["assistance_band"] },
+  { id: "anchor", label: "Punkt zaczepienia gumy (drzwi, drążek, słupek)", kind: "equipment", tokens: ["secure_anchor", "rated_anchor", "rated_band_anchor"] },
+  { id: "dumbbells", label: "Hantle", kind: "equipment", tokens: ["dumbbell", "dumbbells"] },
+  { id: "kettlebell", label: "Kettlebell", kind: "equipment", tokens: ["kettlebell", "kettlebells"] },
+  { id: "barbell", label: "Sztanga ze stojakiem i zabezpieczeniem", kind: "equipment", tokens: ["barbell", "rack", "safeties"] },
+  { id: "bench", label: "Ławka", kind: "equipment", tokens: ["bench", "stable_bench", "adjustable_bench", "incline_bench"] },
+  { id: "box", label: "Skrzynia lub stabilne podwyższenie", kind: "equipment", tokens: ["box", "stable_jump_box", "stable_platform"] },
+  { id: "bar", label: "Drążek do podciągania", kind: "equipment", tokens: ["rated_pull_up_bar", "rated_low_bar"] },
+  { id: "trx", label: "Taśmy TRX", kind: "equipment", tokens: ["suspension_straps", "rated_suspension_anchor"] },
+  { id: "medball", label: "Piłka lekarska", kind: "equipment", tokens: ["medicine_ball", "slam_ball"] },
+  { id: "sliders", label: "Ślizgacze lub ręcznik", kind: "equipment", tokens: ["sliders", "towel"] },
+  { id: "swissball", label: "Piłka gimnastyczna", kind: "equipment", tokens: ["swiss_ball"] },
+  { id: "landmine", label: "Landmine i trap bar", kind: "equipment", tokens: ["landmine_anchor", "trap_bar"] },
+  { id: "cable", label: "Wyciągi", kind: "equipment", tokens: ["cable_station", "rope_attachment", "cable_row_station", "lat_pulldown_station"] },
+  { id: "machines", label: "Maszyny na nogi", kind: "equipment", tokens: ["leg_press_machine", "leg_extension_machine", "seated_leg_curl_machine", "lying_leg_curl_machine", "seated_calf_machine"] },
+  { id: "sled", label: "Sanie i szelki", kind: "equipment", tokens: ["sled", "rated_harness"] },
+  { id: "hurdles", label: "Niskie płotki", kind: "equipment", tokens: ["low_flexible_hurdles", "hurdle"] },
+  { id: "wheel", label: "Kółko do brzucha", kind: "equipment", tokens: ["ab_wheel"] },
+  { id: "bike", label: "Rower stacjonarny lub ergometr", kind: "equipment", tokens: ["stationary_bike", "rowing_ergometer"] },
+  { id: "pads", label: "Mata do klęku i lądowania", kind: "equipment", tokens: ["knee_pad", "landing_pad"] },
+  { id: "partner", label: "Mam partnera do ćwiczeń", kind: "people", tokens: ["trained_partner", "trained_anchoring_partner", "trained_throwing_partner", "cue_provider", "visual_cue_provider"] },
+];
