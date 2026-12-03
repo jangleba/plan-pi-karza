@@ -474,3 +474,39 @@ describe("mobilność dynamiczna: rozgrzewka, aktywacja meczowa", () => {
     expect(allItems(beginner).length).toBeGreaterThanOrEqual(5); // mobilność niskiego ryzyka jest w planie z prośbą o potwierdzenie
   });
 });
+
+describe("sesje biegowe: formaty z puli wydolnościowej", () => {
+  const mas = { ms: 4.4, kmh: 15.8, paceSecPerKm: 227 };
+  const base = { mas, level: "intermediate" as const, checkIn: OK_CHECK };
+  const run = async (c: AthleteContext, phase: "volume" | "intensity" | "deload", extra: Record<string, unknown> = {}) => { const { runPlan } = await import("./running"); return runPlan(c, { ...base, phase, ...extra }); };
+  it("bez MAS zostaje test MAS; interwały MAS tylko z aktualnym MAS", async () => {
+    expect((await run(fullCtx(), "volume", { mas: null })).isTest).toBe(true);
+    const formats = new Set<string>();
+    for (const seed of ["a", "b", "c", "d", "e", "f", "g", "h"]) formats.add((await run(fullCtx({ seed, season: "offseason" }), "volume")).variantId!);
+    expect([...formats].every((id) => ["research-mas-based-running-intervals", "research-extensive-tempo-run-intervals"].includes(id))).toBe(true);
+    expect(formats.size).toBe(2); // rotacja formatu między blokami
+  });
+  it("intensywność: 15/15 lub powtarzane sprinty, a RSA tylko poza sezonem i nigdy MD-2/MD-3", async () => {
+    const seeds = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"];
+    const rsa = async (extra: Partial<AthleteContext>) => (await Promise.all(seeds.map((seed) => run(fullCtx({ seed, ...extra }), "intensity")))).filter((r) => r.variantId === "research-repeated-straight-line-sprints").length;
+    expect(await rsa({ season: "preseason" })).toBeGreaterThan(0);
+    expect(await rsa({ season: "inseason" })).toBe(0);
+    expect(await rsa({ season: "offseason", mdPhase: "MD-2" })).toBe(0);
+    expect(await rsa({ season: "offseason", mdPhase: "MD-3" })).toBe(0);
+  });
+  it("rozładowanie i ciężki dzień: bieg łatwy lub run-walk, bez interwałów", async () => {
+    const f = fullCtx(); const noBike = { ...f, declared: { ...f.declared, equipment: f.declared.equipment.filter((t) => t !== "stationary_bike" && t !== "rowing_ergometer") } };
+    for (const r of [await run(noBike, "deload"), await run(noBike, "volume", { checkIn: { recovery: 1, feeling: 1, less: false } })])
+      expect(["research-continuous-easy-run", "research-run-walk-intervals"]).toContain(r.variantId);
+  });
+  it("rower i wioślarz tylko po deklaracji, i tylko gdy „dziś bez biegu” lub przeciążenie", async () => {
+    const decl = { declared: { equipment: ["stationary_bike", "rowing_ergometer"], environment: [], people: [] } };
+    const withGear = fullCtx(decl);
+    expect((await run(fullCtx({ declared: { equipment: [], environment: [], people: [] } }), "volume", { noRunToday: true })).noGps).toBeFalsy();
+    const bike = await run(withGear, "volume", { noRunToday: true });
+    expect(bike.noGps).toBe(true);
+    expect(["research-continuous-stationary-bike-ride", "research-stationary-bike-intervals", "research-rowing-ergometer-intervals"]).toContain(bike.variantId);
+    expect((await run({ ...withGear, weekLoad: "veryHigh" }, "volume")).noGps).toBe(true);
+    expect((await run(withGear, "volume")).noGps).toBeFalsy();
+  });
+});

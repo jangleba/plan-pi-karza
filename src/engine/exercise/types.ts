@@ -93,6 +93,8 @@ export interface AthleteContext {
   mdPhase?: MatchPhase;
   sessionVariant?: SessionVariant;
   weekLoad?: "ok" | "high" | "veryHigh";
+  /** Aktualny wynik MAS (pomiar, nie samoocena). */
+  masKnown?: boolean;
 }
 
 export interface Slot {

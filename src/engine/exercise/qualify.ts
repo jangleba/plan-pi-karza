@@ -38,6 +38,9 @@ function acceptable(code: string, source: string): boolean {
 
 export function missingPrerequisites(v: ExerciseVariant, ctx: AthleteContext): string[] {
   return v.prerequisites.filter((p) => {
+    // „known_*” to dawkowanie, które podaje aplikacja; „valid_recent_mas_input” spełnia tylko aktualny pomiar MAS
+    if (p.startsWith("known_")) return false;
+    if (p === "valid_recent_mas_input") return !ctx.masKnown;
     const c = ctx.competences[p];
     return !(c && acceptable(p, c.source));
   });

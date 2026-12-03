@@ -16,7 +16,7 @@ import { StimuliTool } from "./tools/Stimuli";
 import { Group, ListRow } from "./ui";
 import { CueTrainer } from "./CueTrainer";
 import { ExerciseChangeSheet, type ChangeMode } from "./ExerciseChangeSheet";
-import { EXERCISES, VARIANTS, RECOVERY, RECOVERY_LIGHT, applyChoice, bodyweightTemplate, drillsFor, DRILL_GROUPS, adaptPlanned, addEvents, withWarmup, MATCH_ACTIVATION, allItems as allPlanItems, isLoaded, displayName, sessionName, SESSION_KIND_EN, pickStrengthTemplate, weekLevel, weekLoadTotal, weekStartOf, loadHistory, applyUnlocks, selfConfirmable, applyExerciseChange, buildContext, consumeSkips, declare, ensureMigrated, formatRx, generateSession, loadExerciseState, loadPlanOps, previewExerciseChange, recordExerciseOutcome, replayOps, saveExerciseState, savePlanOps, setCompetences, splitTokens, toBlocks, restSuggested, estimate1RM, firstNumber, loadLog, saveLog, strainOf, suggestNext, masTestSession, mesoPhase, runSession, templateFor } from "./engine";
+import { EXERCISES, VARIANTS, RECOVERY, RECOVERY_LIGHT, applyChoice, bodyweightTemplate, drillsFor, DRILL_GROUPS, adaptPlanned, addEvents, runPlan, withWarmup, MATCH_ACTIVATION, allItems as allPlanItems, isLoaded, displayName, sessionName, SESSION_KIND_EN, pickStrengthTemplate, weekLevel, weekLoadTotal, weekStartOf, loadHistory, applyUnlocks, selfConfirmable, applyExerciseChange, buildContext, consumeSkips, declare, ensureMigrated, formatRx, generateSession, loadExerciseState, loadPlanOps, previewExerciseChange, recordExerciseOutcome, replayOps, saveExerciseState, savePlanOps, setCompetences, splitTokens, toBlocks, restSuggested, estimate1RM, firstNumber, loadLog, saveLog, strainOf, suggestNext, masTestSession, mesoPhase, runSession, templateFor } from "./engine";
 import type { Equipment, Operation, StoredOp, Unlock, ExerciseState } from "./engine";
 import type { Season, SeasonGoal } from "./engine";
 import type { CheckIn, Drill, DrillGroup, Choice, Completion, DayPlan, HistoryEvent, Level, Mas, Position, Suggestion } from "./engine";
@@ -74,7 +74,6 @@ export function SessionSheet({
           return t && s?.variant === "light" ? { ...t, deload: true } : t;
         })()
     : null;
-  const run = s?.kind === "run" ? (mas ? runSession(mas, s?.variant === "light" ? "deload" : mesoPhase(weekInCycle), level, checkIn, position) : masTestSession()) : null;
   // silnik ćwiczeń: wspólna kwalifikacja (wiek, sprzęt, opanowanie, nadzór) dla generowania, adaptacji i ręcznych zmian
   const [exState, setExState] = useState<ExerciseState>(() => ensureMigrated(loadExerciseState(), loadLog()));
   const updateEx = (n: ExerciseState) => { setExState(n); saveExerciseState(n); };
@@ -83,6 +82,11 @@ export function SessionSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [exState, age, level, position, equipment, hasGym, weekInCycle, season, goal, goal2, day.phase, day.date, s?.variant],
   );
+  const [noRun, setNoRun] = useState(false);
+  const hasNonRun = ["stationary_bike", "rowing_ergometer"].some((t) => exState.declared.equipment.includes(t));
+  const run = s?.kind === "run"
+    ? runPlan(ctx, { mas, phase: s?.variant === "light" ? "deload" : mesoPhase(weekInCycle), level, checkIn, position, noRunToday: noRun })
+    : null;
   const planKey = found ? `${found.template.id}|${weekInCycle}|${found.deload}|${hasGym}` : "";
   const [ops, setOps] = useState<StoredOp[]>(() => (module ? loadPlanOps(day.date, module, planKey) : []));
   const [changeMode, setChangeMode] = useState<ChangeMode | null>(null);
@@ -282,9 +286,14 @@ export function SessionSheet({
           <>
             <p className="text-sm text-muted">{run.title}</p>
             <MasCard mas={mas} onChange={setMas} />
-            <button onClick={() => setRunning(true)} className="mt-3 w-full rounded-2xl bw-grad py-3 text-sm font-medium">
-              {run.isTest ? "Rozpocznij test z GPS" : "Rozpocznij bieg z GPS"}
-            </button>
+            {!run.noGps && (
+              <button onClick={() => setRunning(true)} className="mt-3 w-full rounded-2xl bw-grad py-3 text-sm font-medium">
+                {run.isTest ? "Rozpocznij test z GPS" : "Rozpocznij bieg z GPS"}
+              </button>
+            )}
+            {hasNonRun && !run.isTest && (
+              <button type="button" onClick={() => setNoRun(!noRun)} className="mt-2 w-full rounded-2xl bg-canvas py-3 text-sm">{noRun ? "Wróć do biegu" : "Dziś bez biegu (rower / wioślarz)"}</button>
+            )}
             {running && (
               <RunTracker
                 session={run}
@@ -307,7 +316,7 @@ export function SessionSheet({
                 <div className="font-medium">{b.label}</div>
                 <div className="text-xs text-muted">
                   {b.reps > 1 ? `${b.sets > 1 ? `${b.sets} serie × ` : ""}${b.reps} powt. · praca ${b.workS} s, przerwa ${b.restS} s` : `${Math.round(b.workS / 60)} min`}
-                  {" · "}tempo {b.paceText} · ok. {b.distanceM} m {b.reps > 1 ? "na odcinek" : ""}
+                  {" · "}tempo {b.paceText}{b.distanceM > 0 ? ` · ok. ${b.distanceM} m${b.reps > 1 ? " na odcinek" : ""}` : ""}
                 </div>
               </div>
             ))}
