@@ -13,7 +13,8 @@ Przestrzenie: `bw:guest:*` oraz `bw:u:<id konta>:*`. Zmiana konta nie kopiuje an
 | Rozpoczęty, niedokończony onboarding (krok i dotychczasowe odpowiedzi) | `onboardingDraft` | Tylko na urządzeniu, żeby przeładowanie karty nie cofało do początku; usuwany po ukończeniu onboardingu; nie jest synchronizowany |
 | Wygląd własnego zawodnika w IQ (odcień skóry, fryzura, budowa, wzrost, numer, kolor stroju, buty) | `look` | Tylko na urządzeniu; nie jest synchronizowany; kosmetyczne, bez danych zdrowotnych |
 | Zaproszenie partnera na trening (ćwiczenie, termin, rodzaj i nazwa miejsca, opcjonalnie imię i notatka) | **nie jest zapisywane** | Cała treść jest w linku, który użytkownik wysyła sam wybranym kanałem (np. komunikator, SMS). Nic nie trafia do nas ani na serwer; odbiorca otwiera link w aplikacji. Imię jest dodawane tylko za zgodą (pole domyślnie wyłączone). |
-| Historia, ciężary (`weightLog`), MAS, odczucia, biegi (w tym **trasa GPS**: do 500 punktów [szerokość, długość, czas w s] na bieg) | `history`, `weightLog`, `masDistance`, `feelings`, `runs` | Do chmury tylko za zgodą na synchronizację zdrowia |
+| Historia, ciężary (`weightLog`), MAS, odczucia, biegi (w tym **trasa GPS**: do 500 punktów [szerokość, długość, czas w s] na bieg) | `history`, `weightLog`, `exerciseState`, `masDistance`, `feelings`, `runs` | Do chmury tylko za zgodą na synchronizację zdrowia |
+| Stan silnika ćwiczeń: sprzęt, potwierdzone umiejętności, preferencje, historia wykonania i serie (RIR); zmiany w dzisiejszej sesji | `exerciseState`, `exercisePlan:*` | `exerciseState` do chmury tylko za zgodą na synchronizację zdrowia; `exercisePlan:*` tylko na urządzeniu |
 | Check-iny (samopoczucie, regeneracja po wczoraj, „dziś mniej”) | `checkIn:*` | j.w. W chmurze (tabela `check_ins`, kolumny `recovery`, `feeling`, `less`) |
 | Cel zawodnika (liga jako własna ambicja, do dwóch celów treningowych, data) i ukrycie karty „Ustal swój cel” | `ambition`, `ambitionDismissed` | Tylko na urządzeniu, bez synchronizacji, chmury i AI. Samopoczucia ani żadnych odpowiedzi o stanie psychicznym nie zbieramy ani nie zapisujemy |
 | Terminy meczów i sparingów na poszczególne tygodnie (dni 0–6 lub „brak”) | `matchWeeks` | Tylko na urządzeniu, bez synchronizacji; stare wpisy (ponad pół roku) są usuwane |
@@ -30,6 +31,7 @@ Przestrzenie: `bw:guest:*` oraz `bw:u:<id konta>:*`. Zmiana konta nie kopiuje an
 |---|---|---|
 | `profiles` | Wyłącznie pola z `REMOTE_PROFILE_FIELDS` (`src/lib/sync-map.ts`); wyzwalacz w bazie odrzuca datę urodzenia, rocznik, pola spoza kontraktu i wiek < 16 | konto |
 | `check_ins`, `weight_log`, `mas_tests` | Dane o samopoczuciu i treningu | **zgoda na synchronizację danych zdrowotnych** (RLS); wycofanie usuwa te dane z chmury |
+| `exercise_state` | Stan silnika ćwiczeń: sprzęt, potwierdzone umiejętności, preferencje, historia wykonania (w tym opcjonalne serie i RIR); jeden dokument na użytkownika, historia łączona po identyfikatorze, ustawienia od nowszej strony | **zgoda na synchronizację danych zdrowotnych** (RLS); wycofanie zgody usuwa dokument; objęty eksportem i usunięciem konta |
 | `age_declarations` | Grupa wieku (16–17 / 18+) z czasem; bez daty urodzenia | konto; deklaracja ≠ weryfikacja tożsamości |
 | `agreement_events`, `consent_events` | Dowody: kto, wersja dokumentu, czas, metoda; tylko do dopisywania | konto |
 | `guardian_confirmations` | Stan potwierdzenia opiekuna, skrót tokenu (SHA-256), terminy; bez danych opiekuna | tylko 16–17 lat |

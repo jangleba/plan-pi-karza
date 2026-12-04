@@ -31,13 +31,15 @@ export interface ExerciseState {
   qualifiedSupervision: boolean;
   seed: string;
   migrated: boolean;
+  /** Czas ostatniej zmiany (ISO); przy scalaniu wygrywa nowsza strona dla ustawień, a historia jest łączona. */
+  updatedAt: string;
 }
 const KEY = "exerciseState";
 const MAX_EVENTS = 2000;
 
 export const emptyState = (): ExerciseState => ({
   v: 1, events: [], prefs: {}, competences: {}, declared: { equipment: [], environment: [], people: [] },
-  qualifiedSupervision: false, seed: Math.random().toString(36).slice(2, 10), migrated: false,
+  qualifiedSupervision: false, seed: Math.random().toString(36).slice(2, 10), migrated: false, updatedAt: "",
 });
 
 export function normalizeState(raw: unknown): ExerciseState {
@@ -54,13 +56,32 @@ export function normalizeState(raw: unknown): ExerciseState {
     qualifiedSupervision: r.qualifiedSupervision === true,
     seed: typeof r.seed === "string" && r.seed ? r.seed : base.seed,
     migrated: r.migrated === true,
+    updatedAt: typeof r.updatedAt === "string" ? r.updatedAt : "",
   };
 }
 export function loadExerciseState(): ExerciseState {
   try { return normalizeState(JSON.parse(scoped.getItem(KEY) ?? "null")); } catch { return emptyState(); }
 }
-export function saveExerciseState(s: ExerciseState): void {
-  try { scoped.setItem(KEY, JSON.stringify({ ...s, events: s.events.slice(-MAX_EVENTS) })); } catch { /* brak pamięci */ }
+const listeners = new Set<(s: ExerciseState) => void>();
+/** Powiadomienie o zapisie (synchronizacja z chmurą podłącza się tu, żeby silnik nie zależał od sieci). */
+export const onExerciseStateSaved = (fn: (s: ExerciseState) => void): (() => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
+export function saveExerciseState(s: ExerciseState, opts: { silent?: boolean } = {}): ExerciseState {
+  const next: ExerciseState = { ...s, events: s.events.slice(-MAX_EVENTS), updatedAt: new Date().toISOString() };
+  try { scoped.setItem(KEY, JSON.stringify(next)); } catch { /* brak pamięci */ }
+  if (!opts.silent) for (const l of listeners) { try { l(next); } catch { /* słuchacz nie psuje zapisu */ } }
+  return next;
+}
+
+/**
+ * Scalanie stanu lokalnego ze stanem z chmury: historia (zdarzenia) jest sumą po identyfikatorze, a ustawienia (sprzęt, umiejętności,
+ * preferencje, nadzór, ziarno) bierzemy w całości od nowszej strony – dzięki temu usunięta preferencja nie wraca ze starszej kopii.
+ */
+export function mergeStates(local: ExerciseState, remote: ExerciseState): ExerciseState {
+  const win = remote.updatedAt > local.updatedAt ? remote : local;
+  const byId = new Map<string, ExerciseEvent>();
+  for (const e of [...remote.events, ...local.events]) byId.set(e.id, e);
+  const events = [...byId.values()].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id)).slice(-MAX_EVENTS);
+  return { ...win, events, migrated: local.migrated || remote.migrated, updatedAt: win.updatedAt };
 }
 
 /**
@@ -92,7 +113,7 @@ function applyChoicePrefs(s: ExerciseState, e: Pick<ExerciseEvent, "exerciseId" 
 
 /** Zapis wykonania. Wybór swap/skip realnie zmienia kolejny dobór (preferencja), a potwierdzone wykonanie daje kompetencję `grants`. */
 export function recordExerciseOutcome(s: ExerciseState, o: Omit<ExerciseEvent, "id">): ExerciseState {
-  const ev: ExerciseEvent = { ...o, id: `${o.sessionId}:${o.exerciseId}:${s.events.length}` };
+  const ev: ExerciseEvent = { ...o, id: `${o.sessionId}:${o.exerciseId}:${s.events.length}:${Math.random().toString(36).slice(2, 6)}` };
   let next: ExerciseState = { ...s, events: [...s.events, ev].slice(-MAX_EVENTS) };
   if (o.choice) next = applyChoicePrefs(next, o);
   if (o.completion === "all") {
