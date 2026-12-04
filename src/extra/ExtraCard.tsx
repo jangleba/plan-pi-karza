@@ -7,7 +7,7 @@ import type { ExtraActivity, ExtraKind } from "../engine";
 import { addExtra, loadExtras, removeExtra, useExtrasVersion } from "../lib/extras";
 import { PASTEL, type Pastel } from "../lib/pastel";
 import { Sheet } from "../Sheet";
-import { TileHead } from "../TileIcon";
+import { MiniTile } from "../TileIcon";
 import { rise } from "../ui";
 import { Wheel } from "../Wheel";
 
@@ -31,17 +31,7 @@ export function ExtraTile({ index = 0 }: { index?: number }) {
   const last = [...extras].sort((a, b) => b.date.localeCompare(a.date))[0];
   return (
     <>
-      <div style={rise(index)} className="bw-rise relative flex min-h-[148px] flex-col justify-between rounded-3xl border border-hairline bg-card p-4">
-        <div>
-          <TileHead kind="extra">Własna</TileHead>
-          <p key={v} className="bw-pop mt-2.5 text-[26px] font-semibold leading-none tracking-tight tabular-nums">{week.count ? `${week.count}×` : "—"}</p>
-          <p className="mt-1 text-[13px] text-muted">{week.count ? hm(week.minutes) : "w tym tygodniu"}</p>
-        </div>
-        <p className="mt-2 max-w-[calc(100%-3rem)] truncate text-[12px] text-muted">
-          {last ? `${EXTRA_LABEL[last.kind]} · ${rpeLabel(last.rpe).toLowerCase()} · ${dayLabel(last.date, today)}` : "Co robisz sam?"}
-        </p>
-        <button onClick={() => setOpen(true)} aria-label="Dodaj własną jednostkę" className="bw-grad absolute bottom-3 right-3 flex h-11 w-11 items-center justify-center rounded-full text-2xl font-light leading-none active:scale-90">+</button>
-      </div>
+      <MiniTile kind="extra" label="Własna jednostka" value={week.count ? `${week.count}×` : "Dodaj"} sub={week.count ? `${hm(week.minutes)} w tym tygodniu` : "Co robisz sam?"} style={rise(index)} onClick={() => setOpen(true)} ariaLabel="Dodaj własną jednostkę" />
       {open && <ExtraSheet extras={extras} today={today} onClose={() => setOpen(false)} />}
     </>
   );

@@ -11,7 +11,7 @@ import { ExtraTile } from "./extra/ExtraCard";
 import { KIND_LABEL } from "./kinds";
 import { useSkippedVersion } from "./lib/skipped";
 import { useExtrasVersion } from "./lib/extras";
-import { TileHead } from "./TileIcon";
+import { MiniTile } from "./TileIcon";
 import { rise } from "./ui";
 
 // Moduł nauki ładuje się dopiero po otwarciu (osobny fragment pakietu): nie spowalnia strony głównej.
@@ -68,14 +68,7 @@ function TodayTile({ profile, index, onOpen }: { profile: Profile; index: number
   const title = !day ? "—" : day.isOff ? "Niedostępny" : day.isMatch ? "Mecz" : s ? KIND_LABEL[s.kind] : day.isClub ? "Trening klubowy" : "Wolne";
   const sub = !day ? "" : s ? (s.kind === "recovery" ? "lekki dzień" : s.variant === "light" ? "lżejsza wersja" : s.variant === "upper" ? "góra ciała" : day.isClub ? "+ trening klubowy" : "pełna sesja") : day.isMatch || day.isClub || day.isOff ? "" : "odpocznij";
   const open = !!day && (!!s || day.isClub);
-  return (
-    <button disabled={!open} onClick={() => day && onOpen(day)} style={rise(index)} className="bw-rise mb-3 flex w-full flex-col rounded-3xl border border-hairline bg-card p-5 text-left active:scale-[0.99] disabled:active:scale-100" aria-label="Dzisiejsza sesja">
-      <TileHead kind="today">Dziś w planie</TileHead>
-      <p className="mt-3 text-[30px] font-semibold leading-tight tracking-tight">{title}</p>
-      {sub && <p className="mt-1 text-[15px] text-muted">{sub}</p>}
-      {open && <span className="mt-5 block w-full rounded-2xl bw-grad py-3.5 text-center text-base font-medium">Otwórz sesję</span>}
-    </button>
-  );
+  return <MiniTile kind="today" label="Dziś w planie" value={title} sub={sub || (open ? "" : "")} style={rise(index)} disabled={!open} onClick={() => day && onOpen(day)} ariaLabel="Dzisiejsza sesja" />;
 }
 
 function Choice({ label, value, onChange }: { label: string; value: 1 | 2 | 3; onChange: (v: 1 | 2 | 3) => void }) {
@@ -98,7 +91,6 @@ export function Start({ profile, checkIn, effective, loadNote, checkedIn, onChec
 }) {
   const [open, setOpen] = useState(false);
   const [safety, setSafety] = useState(false);
-  const [more, setMore] = useState(false);
   const [english, setEnglish] = useState(false);
   const [englishTick, setEnglishTick] = useState(0);
 
@@ -113,9 +105,7 @@ export function Start({ profile, checkIn, effective, loadNote, checkedIn, onChec
       </div>
       <h1 className="mb-6 text-[32px] font-semibold tracking-tight">{profile.name ? `Cześć, ${profile.name}` : "Dziś"}</h1>
 
-      <TodayTile profile={profile} index={1} onOpen={onOpenDay} />
-
-      <section className="bw-rise mb-3 flex items-center gap-4 rounded-3xl border border-hairline bg-card px-4 py-3">
+      <section className="bw-rise mb-3 flex items-center gap-4 rounded-[26px] bg-card px-4 py-3 shadow-[0_1px_2px_rgba(20,30,50,0.05)] ring-1 ring-black/[0.04]">
         <Ring small value={readinessScore(effective)} done={checkedIn} onTap={() => setOpen(true)} />
         <div className="min-w-0 flex-1">
           <p key={`${checkedIn}${strainOf(effective)}`} className="bw-pop text-[16px] font-semibold leading-tight tracking-tight">{!checkedIn ? "Jak się dziś czujesz?" : restSuggested(effective) ? "Dziś lżej" : STRAIN[strainOf(effective)]}</p>
@@ -126,14 +116,12 @@ export function Start({ profile, checkIn, effective, loadNote, checkedIn, onChec
 
       <WeekCard profile={profile} />
 
-      <button onClick={() => setMore(!more)} aria-expanded={more} className="mb-3 mt-1 w-full py-2 text-center text-sm text-muted">{more ? "Mniej ▴" : "Więcej: własne jednostki, cel, angielski ▾"}</button>
-      {more && (
-        <div className="mb-3 grid grid-cols-2 gap-3">
-          <ExtraTile index={1} />
-          <GoalCard profile={profile} tile index={2} />
-          <EnglishCard tile index={3} onOpen={() => setEnglish(true)} refreshKey={englishTick} />
-        </div>
-      )}
+      <div className="mb-4 grid grid-cols-2 gap-3">
+        <TodayTile profile={profile} index={1} onOpen={onOpenDay} />
+        <EnglishCard tile index={2} onOpen={() => setEnglish(true)} refreshKey={englishTick} />
+        <GoalCard profile={profile} tile index={3} />
+        <ExtraTile index={4} />
+      </div>
       <button onClick={() => setSafety(true)} className="mb-6 block w-full text-center text-[11px] text-muted underline">Zasady bezpieczeństwa</button>
       {english && (
         <Suspense fallback={<div className="fixed inset-0 z-30 flex items-center justify-center bg-canvas text-sm text-muted" role="status">Ładowanie…</div>}>

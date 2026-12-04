@@ -3,7 +3,7 @@ import { adherence, ambitionCardHidden, cycleAt, cycleRegularity, dismissAmbitio
 import type { Profile } from "../engine";
 import { plannedDays } from "../progress/data";
 import { PASTEL } from "../lib/pastel";
-import { TileHead } from "../TileIcon";
+import { MiniTile } from "../TileIcon";
 import { rise } from "../ui";
 import { GoalSheet } from "./GoalSheet";
 
@@ -26,10 +26,7 @@ export function GoalCard({ profile, tile = false, index = 0 }: { profile: Profil
     if (tile) {
       return (
         <>
-          <section style={rise(index)} className="bw-rise flex min-h-[148px] flex-col justify-between rounded-3xl border border-hairline bg-card p-4" aria-label="Cel">
-            <div><TileHead kind="goal">Cel</TileHead><p className="mt-2.5 text-[17px] font-semibold leading-snug">Ustal swój cel</p><p className="mt-1 text-[13px] text-muted">Dwa krótkie pytania</p></div>
-            <button onClick={() => setOpen(true)} className="bw-grad mt-3 rounded-2xl py-2.5 text-sm font-medium">Ustal</button>
-          </section>
+          <MiniTile kind="goal" label="Cel" value="Ustal cel" sub="Dwa krótkie pytania" style={rise(index)} onClick={() => setOpen(true)} ariaLabel="Cel" />
           {sheet}
         </>
       );
@@ -51,17 +48,7 @@ export function GoalCard({ profile, tile = false, index = 0 }: { profile: Profil
     const pct = Math.min(100, Math.round((cycle.weekNo / 5) * 100));
     return (
       <>
-      <button onClick={() => setOpen(true)} style={rise(index)} className="bw-rise flex min-h-[148px] flex-col justify-between rounded-3xl border border-hairline bg-card p-4 text-left active:scale-[0.98]" aria-label="Cel">
-        <div>
-          <TileHead kind="goal">{ambition.league ? `Cel: ${ambition.league}` : "Cel na cykl"}</TileHead>
-          <p className="mt-2.5 text-[26px] font-semibold leading-none tracking-tight tabular-nums">Tydz. {cycle.weekNo}<span className="text-base font-normal text-muted"> z 5</span></p>
-          <p className="mt-1 text-[13px] tabular-nums text-muted">{reg.planned ? `${reg.done} z ${reg.planned} treningów` : "Dopiero zaczynasz"}</p>
-        </div>
-        <div>
-          <div className="h-1.5 rounded-full bg-hairline"><div className="h-1.5 rounded-full bg-btn transition-[width] duration-700" style={{ width: `${pct}%`, background: PASTEL.lavender.solid }} /></div>
-          <p className="mt-2 truncate text-[12px] text-muted">{next ? next.title : "Kamienie milowe zdobyte"}</p>
-        </div>
-      </button>
+      <MiniTile kind="goal" label={ambition.league ? `Cel: ${ambition.league}` : "Cel na cykl"} value={`Tydzień ${cycle.weekNo} z 5`} progress={pct} style={rise(index)} onClick={() => setOpen(true)} ariaLabel="Cel" />
       {sheet}
       </>
     );
