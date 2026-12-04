@@ -89,7 +89,7 @@ it("karta ćwiczenia z puli silnika pokazuje animację roboczą, a bez rysunku k
   await act(async () => root.render(createElement(ExerciseSheet, { id: "research-wall-sit", onClose: () => {} })));
   expect(document.body.querySelector("svg[aria-label='Animacja ćwiczenia']")).not.toBeNull();
   expect(document.body.textContent).toContain("Rysunek roboczy");
-  await act(async () => root.render(createElement(ExerciseSheet, { id: "research-adductor-rock-back", onClose: () => {} })));
+  await act(async () => root.render(createElement(ExerciseSheet, { id: "research-side-lying-open-book", onClose: () => {} })));
   expect(document.body.querySelector("svg[aria-label='Animacja ćwiczenia']")).toBeNull();
   expect(document.body.textContent).toContain("Opis tekstowy");
 });
@@ -109,4 +109,17 @@ it("po sesji można opcjonalnie zapisać serie (powt., RIR); bez tego zapis kg d
   const ev = loadExerciseState().events.filter((e) => e.source === "plan");
   expect(ev.length).toBeGreaterThan(0);
   expect(ev.some((e) => e.performed?.setLog?.[0]?.rir === 0)).toBe(true);
+});
+
+it("Mój sprzęt: można wyczyścić zaznaczony sprzęt i przywrócić zmienione ćwiczenia", async () => {
+  const { GearPicker } = await import("./GearPicker");
+  const { saveExerciseState, emptyState, declare } = await import("./engine");
+  saveExerciseState({ ...declare(emptyState(), "equipment", ["light_band"]), prefs: { "back-squat": { mode: "avoid", since: "2026-12-01" } } });
+  await act(async () => root.render(createElement(GearPicker)));
+  expect(document.body.textContent).toContain("Wyczyść zaznaczony sprzęt");
+  expect(document.body.textContent).toContain("(1)");
+  await click("Przywróć ćwiczenia");
+  expect(loadExerciseState().prefs).toEqual({});
+  await click("Wyczyść zaznaczony sprzęt");
+  expect(loadExerciseState().declared.equipment).toEqual([]);
 });

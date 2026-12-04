@@ -16,7 +16,12 @@ export function GearPicker() {
     saveExerciseState(next);
     setSt(next);
   };
+  const avoided = Object.values(st.prefs).filter((p) => p.mode === "avoid" || p.mode === "skip_next").length;
+  const anyGear = st.declared.equipment.length + st.declared.people.length > 0;
+  const clearGear = () => { const next = { ...loadExerciseState(), declared: { ...loadExerciseState().declared, equipment: [], people: [] } }; saveExerciseState(next); setSt(next); };
+  const clearPrefs = () => { const next = { ...loadExerciseState(), prefs: {} }; saveExerciseState(next); setSt(next); };
   return (
+    <>
     <div className="grid grid-cols-2 gap-2" role="group" aria-label="Sprzęt">
       {GEAR.map((g) => {
         const on = has(st, g);
@@ -26,5 +31,12 @@ export function GearPicker() {
         );
       })}
     </div>
+    {(anyGear || avoided > 0) && (
+      <div className="mt-3 flex flex-col items-start gap-1.5">
+        {anyGear && <button type="button" onClick={clearGear} className="text-xs text-muted underline">Wyczyść zaznaczony sprzęt</button>}
+        {avoided > 0 && <button type="button" onClick={clearPrefs} className="text-xs text-muted underline">Przywróć ćwiczenia, które wcześniej zmieniłeś lub pominąłeś ({avoided})</button>}
+      </div>
+    )}
+    </>
   );
 }

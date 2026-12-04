@@ -16,7 +16,7 @@ import { SWAPS, validateSwaps } from "./swaps";
 import { LEGACY_VARIANTS, PUBLISHED_RESEARCH, VARIANTS } from "./variants";
 import { validateSessionAndWeek } from "./week";
 import { GEAR } from "./gear";
-import { GOAL_TEMPLATES, pickStrengthTemplate } from "./templates";
+import { GOAL_TEMPLATES, pickStrengthTemplate, withWarmup } from "./templates";
 import { formatRx } from "./rx";
 import type { AthleteContext, ExerciseVariant } from "./types";
 
@@ -532,6 +532,11 @@ describe("zapis serii i RIR (opcjonalny)", () => {
     }
     // ostatnia seria do upadku jest zgodna z planem hipertrofii
     expect(adjustForSets(sug, [{ reps: 8, rir: 2 }, { reps: 8, rir: 0 }], { plannedReps: 7, lastSetToFailure: true }).options).toContain("raise");
+    // podwójna progresja (hipertrofia 7–12): ciężar rośnie dopiero, gdy wszystkie serie dobiją do 12
+    const low = adjustForSets(sug, [{ reps: 10, rir: 2 }, { reps: 9, rir: 1 }], { plannedReps: 7, topReps: 12 });
+    expect(low.options).not.toContain("raise");
+    expect(low.text).toContain("12");
+    expect(adjustForSets(sug, [{ reps: 12, rir: 2 }, { reps: 12, rir: 1 }], { plannedReps: 7, topReps: 12 }).options).toContain("raise");
   });
   it("zapis serii trafia do historii wykonania i progresja go uwzględnia", () => {
     const st = recordExerciseOutcome(emptyState(), { sessionId: "a", exerciseId: "back-squat", variantVersion: 1, date: "d", planned: { type: "strength", sets: 2, reps: 5, load: { convention: "total_kg" } }, performed: { kg: 100, sets: 2, setLog: [{ reps: 5, rir: 0 }, { reps: 5, rir: 2 }] }, loadConvention: "total_kg", completion: "all", source: "plan" });
@@ -599,5 +604,17 @@ describe("domyślnie nic nie jest pomijane z powodu umiejętności ani nadzoru",
   it("tryb restrykcyjny nadal blokuje (przełącznik produktu)", () => {
     expect(qualify(VARIANTS["back-squat"]!, ctx0({ strict: true })).ok).toBe(false);
     expect(qualify(VARIANTS["back-squat"]!, ctx0({ strict: false })).ok).toBe(true);
+  });
+});
+
+describe("przerwa między seriami", () => {
+  it("pozycje robocze mają restS, rozgrzewka nie", () => {
+    const t = withWarmup(intensity);
+    const s = generateSession(ctx0({ strict: false, age: 20 }), t, { date: "d", deload: false });
+    const blocks = toBlocks(s);
+    const warm = blocks.find((b) => b.title === "Warm-up")!;
+    expect(warm.items.every((i) => i.restS === undefined)).toBe(true);
+    const work = blocks.filter((b) => b.title !== "Warm-up").flatMap((b) => b.items);
+    expect(work.some((i) => (i.restS ?? 0) >= 90)).toBe(true);
   });
 });

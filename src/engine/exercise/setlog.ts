@@ -25,9 +25,11 @@ export function estimate1RMFromSets(sets: PerformedSet[]): number | null {
  * Korekta propozycji o zapis serii: seria do upadku przed ostatnią, mniej powtórzeń niż w planie albo brak zapasu na wszystkich seriach
  * blokują zwiększenie ciężaru (zostaje „zostań / obniż / zmień / pomiń”). Propozycja nigdy nie rośnie od samego RIR.
  */
-export function adjustForSets(sug: Suggestion, sets: PerformedSet[], o: { plannedReps: number; lastSetToFailure?: boolean }): Suggestion {
+export function adjustForSets(sug: Suggestion, sets: PerformedSet[], o: { plannedReps: number; lastSetToFailure?: boolean; /** Górna granica zakresu (hipertrofia): ciężar rośnie dopiero, gdy wszystkie serie dobiją do niej. */ topReps?: number }): Suggestion {
   const s = cleanSets(sets);
   if (!s.length || !sug.options.includes("raise")) return sug;
+  if (o.topReps && s.some((x) => x.reps === undefined || x.reps < o.topReps!))
+    return { ...sug, to: sug.from, options: sug.options.filter((c) => c !== "raise"), text: `Dobij do ${o.topReps} powtórzeń we wszystkich seriach, potem dodaj ciężar – na razie ciężar zostaje.` };
   const early = s.slice(0, -1).some((x) => x.rir === 0);
   const lastFail = s.length > 0 && s[s.length - 1]!.rir === 0 && !o.lastSetToFailure;
   const short = s.some((x) => x.reps !== undefined && x.reps < o.plannedReps);
