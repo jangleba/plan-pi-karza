@@ -110,3 +110,16 @@ it("po sesji można opcjonalnie zapisać serie (powt., RIR); bez tego zapis kg d
   expect(ev.length).toBeGreaterThan(0);
   expect(ev.some((e) => e.performed?.setLog?.[0]?.rir === 0)).toBe(true);
 });
+
+it("Mój sprzęt: można wyczyścić zaznaczony sprzęt i przywrócić zmienione ćwiczenia", async () => {
+  const { GearPicker } = await import("./GearPicker");
+  const { saveExerciseState, emptyState, declare } = await import("./engine");
+  saveExerciseState({ ...declare(emptyState(), "equipment", ["light_band"]), prefs: { "back-squat": { mode: "avoid", since: "2026-12-01" } } });
+  await act(async () => root.render(createElement(GearPicker)));
+  expect(document.body.textContent).toContain("Wyczyść zaznaczony sprzęt");
+  expect(document.body.textContent).toContain("(1)");
+  await click("Przywróć ćwiczenia");
+  expect(loadExerciseState().prefs).toEqual({});
+  await click("Wyczyść zaznaczony sprzęt");
+  expect(loadExerciseState().declared.equipment).toEqual([]);
+});

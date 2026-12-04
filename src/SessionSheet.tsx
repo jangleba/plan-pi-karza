@@ -317,6 +317,7 @@ export function SessionSheet({
                 {sprintSaved && <p className="mt-2 text-xs text-muted">Zapisano w Lab jako oszacowanie z nagrania.</p>}
               </div>
             )}
+            {ops.length > 0 && <button type="button" onClick={() => { setOps([]); if (module) savePlanOps(day.date, module, planKey, []); updateEx({ ...exState, prefs: Object.fromEntries(Object.entries(exState.prefs).filter(([, p]) => p.since !== day.date)) }); }} className="mt-2 block text-xs text-muted underline">Przywróć plan sprzed zmian ({ops.length})</button>}
             <button type="button" onClick={() => setGearOpen(true)} className="mt-2 text-xs text-muted underline">Mój sprzęt (gumy, hantle i inne)</button>
           </>
         ) : run ? (
