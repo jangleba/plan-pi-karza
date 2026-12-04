@@ -160,7 +160,7 @@ export function SessionSheet({
       const sets = cleanSets(setLogs[r.exerciseId]);
       const rxPlanned = plan?.blocks.flatMap((b) => b.items).find((i) => i.variantId === r.exerciseId)?.rx;
       const sug0 = suggestNext(r.exerciseId, r.kg, strain, found.deload, completion);
-      const sug = sug0 && sets.length ? adjustForSets(sug0, sets, { plannedReps: r.plannedReps, lastSetToFailure: rxPlanned?.type === "strength" && rxPlanned.lastSetToFailure }) : sug0;
+      const sug = sug0 && sets.length ? adjustForSets(sug0, sets, { plannedReps: r.plannedReps, lastSetToFailure: rxPlanned?.type === "strength" && rxPlanned.lastSetToFailure, topReps: rxPlanned?.type === "strength" ? rxPlanned.repsRange?.[1] : undefined }) : sug0;
       if (sug) out.push(sug);
       const rmSets = estimate1RMFromSets(sets);
       if (completion === "all" && rmSets) events.push({ date: day.date, type: "strength", key: `${r.exerciseId}:rir`, value: Math.round(rmSets * 10) / 10 });

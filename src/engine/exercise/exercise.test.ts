@@ -532,6 +532,11 @@ describe("zapis serii i RIR (opcjonalny)", () => {
     }
     // ostatnia seria do upadku jest zgodna z planem hipertrofii
     expect(adjustForSets(sug, [{ reps: 8, rir: 2 }, { reps: 8, rir: 0 }], { plannedReps: 7, lastSetToFailure: true }).options).toContain("raise");
+    // podwójna progresja (hipertrofia 7–12): ciężar rośnie dopiero, gdy wszystkie serie dobiją do 12
+    const low = adjustForSets(sug, [{ reps: 10, rir: 2 }, { reps: 9, rir: 1 }], { plannedReps: 7, topReps: 12 });
+    expect(low.options).not.toContain("raise");
+    expect(low.text).toContain("12");
+    expect(adjustForSets(sug, [{ reps: 12, rir: 2 }, { reps: 12, rir: 1 }], { plannedReps: 7, topReps: 12 }).options).toContain("raise");
   });
   it("zapis serii trafia do historii wykonania i progresja go uwzględnia", () => {
     const st = recordExerciseOutcome(emptyState(), { sessionId: "a", exerciseId: "back-squat", variantVersion: 1, date: "d", planned: { type: "strength", sets: 2, reps: 5, load: { convention: "total_kg" } }, performed: { kg: 100, sets: 2, setLog: [{ reps: 5, rir: 0 }, { reps: 5, rir: 2 }] }, loadConvention: "total_kg", completion: "all", source: "plan" });
