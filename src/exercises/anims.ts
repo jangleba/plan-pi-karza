@@ -5,7 +5,7 @@ export type Prop =
   | { t: "rect"; x: number; y: number; w: number; h: number }
   | { t: "line"; a: Vec; b: Vec }
   | { t: "dot"; at: Vec; r: number }
-  | { t: "plate"; at: "shoulder" | "wristA" }
+  | { t: "plate"; at: "shoulder" | "wristA" | "hip" | "kneeA" }
   | { t: "tie"; from: "wristA" | "ankleA" | "hip"; to: Vec };
 
 export interface Anim {

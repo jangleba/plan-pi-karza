@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ANIMS, type Anim, type AnimKey } from "./anims";
+import type { Anim } from "./anims";
+import { ALL_ANIMS } from "./media";
 import { shapesFor, viewFor } from "./draw";
 import { jointsAt, loopLength } from "./player";
 
 /** Pętla animacji ćwiczenia: sylwetka z kresek, spokojny kolor, szanuje „ogranicz ruch”. */
-export function ExerciseAnim({ anim: key }: { anim: AnimKey }) {
-  const anim = ANIMS[key] as Anim;
+export function ExerciseAnim({ anim: key }: { anim: string }) {
+  const anim = ALL_ANIMS[key] ?? ALL_ANIMS.squat!;
   const view = useMemo(() => viewFor(anim), [anim]);
   const [t, setT] = useState(0);
   const raf = useRef(0);
