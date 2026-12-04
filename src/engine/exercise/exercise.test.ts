@@ -510,3 +510,31 @@ describe("sesje biegowe: formaty z puli wydolnościowej", () => {
     expect((await run(withGear, "volume")).noGps).toBeFalsy();
   });
 });
+
+describe("zapis serii i RIR (opcjonalny)", () => {
+  it("maksimum tylko z serii ze znanym zapasem; „3+” i brak RIR nie dają oszacowania", async () => {
+    const { estimate1RMFromSets, cleanSets } = await import("./setlog");
+    expect(estimate1RMFromSets([{ reps: 5, kg: 100 }])).toBeNull();
+    expect(estimate1RMFromSets([{ reps: 5, kg: 100, rir: 3 }])).toBeNull();
+    expect(estimate1RMFromSets([{ reps: 5, kg: 100, rir: 1 }])).toBeCloseTo(100 * (1 + 6 / 30), 5);
+    expect(cleanSets([{}, { reps: 0 }, { rir: 9 }])).toEqual([{ rir: 3 }]);
+  });
+  it("seria do upadku przed ostatnią, mniej powtórzeń niż w planie lub upadek wbrew planowi blokują zwiększenie ciężaru", async () => {
+    const { adjustForSets } = await import("./setlog");
+    const { suggestNext } = await import("../progress");
+    const sug = suggestNext("back-squat", 100, "none", false, "all")!;
+    expect(sug.options).toContain("raise");
+    expect(adjustForSets(sug, [{ reps: 5, rir: 2 }, { reps: 5, rir: 1 }], { plannedReps: 5 }).options).toContain("raise");
+    for (const sets of [[{ reps: 5, rir: 0 }, { reps: 5, rir: 2 }], [{ reps: 5, rir: 2 }, { reps: 4, rir: 1 }], [{ reps: 5, rir: 2 }, { reps: 5, rir: 0 }]]) {
+      const a = adjustForSets(sug, sets, { plannedReps: 5 });
+      expect(a.options).not.toContain("raise");
+      expect(a.to).toBe(a.from);
+    }
+    // ostatnia seria do upadku jest zgodna z planem hipertrofii
+    expect(adjustForSets(sug, [{ reps: 8, rir: 2 }, { reps: 8, rir: 0 }], { plannedReps: 7, lastSetToFailure: true }).options).toContain("raise");
+  });
+  it("zapis serii trafia do historii wykonania i progresja go uwzględnia", () => {
+    const st = recordExerciseOutcome(emptyState(), { sessionId: "a", exerciseId: "back-squat", variantVersion: 1, date: "d", planned: { type: "strength", sets: 2, reps: 5, load: { convention: "total_kg" } }, performed: { kg: 100, sets: 2, setLog: [{ reps: 5, rir: 0 }, { reps: 5, rir: 2 }] }, loadConvention: "total_kg", completion: "all", source: "plan" });
+    expect(suggestProgression(st, "back-squat", { strain: "none", deload: false }).options).not.toContain("raise");
+  });
+});

@@ -16,3 +16,4 @@ export * from "./templates";
 export * from "./gear";
 export * from "./names";
 export * from "./running";
+export * from "./setlog";
