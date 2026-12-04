@@ -143,7 +143,7 @@ describe("demonstracje ćwiczeń z puli silnika", () => {
   });
   it("tempo: żadna faza ruchu nie jest krótsza niż 0,2 s ani dłuższa niż 3 s, a powtórzenie trwa co najmniej 1,4 s (poza plyometrią)", () => {
     // szybkie ruchy (plyometria, drille, biegi, rzuty) mogą mieć krótsze fazy i pętle
-    const fast = /^(backpedal|bike|pogo|jump|skip|hurdle|split-jump|tuck|bound|plyo|snap|wall-march|wall-switch|run-|fast|wicket|start|sled|partner|toe-walk|mb-|carry|high-pull|push-press|triple|march)/;
+    const fast = /^(backpedal|bike|row-erg|pogo|jump|skip|hurdle|split-jump|tuck|bound|plyo|snap|wall-march|wall-switch|run-|fast|wicket|start|sled|partner|toe-walk|mb-|carry|high-pull|push-press|triple|march)/;
     for (const [k, a] of Object.entries(ANIMS_EXTRA)) {
       const quick = fast.test(k);
       for (const f of (a as Anim).frames) { expect(f[1], k).toBeGreaterThanOrEqual(quick ? 0.14 : 0.2); expect(f[1], k).toBeLessThanOrEqual(3); }

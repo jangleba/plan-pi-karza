@@ -38,6 +38,7 @@ export function viewFor(anim: Anim): View {
     else if (p.t === "line") { take(p.a); take(p.b); }
     else if (p.t === "dot") take(p.at, p.r);
     else if (p.t === "tie") take(p.to);
+    else if (p.t === "ball") { for (const f of anim.frames) take([solve(f[0]).ankleA[0], solve(f[0]).ankleA[1] - p.r], p.r); }
   }
   const needW = maxX - minX + 28, needH = maxY + 26;
   const W = Math.max(needW, (needH * 4) / 3, 110);
@@ -69,6 +70,7 @@ export function shapesFor(j: Joints, anim: Anim, view: View): Shape[] {
   out.push(L(j.hip, j.shoulder, "near", 4.4), L(j.shoulder, j.neck, "near"), { k: "circle", c: v(j.head), r: LEN.head, role: "near" });
   out.push(L(j.hip, j.kneeA, "near"), L(j.kneeA, j.ankleA, "near"), L(j.ankleA, j.toeA, "near"), L(j.shoulder, j.elbowA, "near"), L(j.elbowA, j.wristA, "near"));
   for (const p of anim.props ?? []) {
+    if (p.t === "ball") out.push({ k: "circle", c: v([j.ankleA[0], j.ankleA[1] - p.r]), r: p.r * 1, role: "prop" });
     if (p.t === "plate") {
       const at = p.at === "shoulder" ? j.shoulder : p.at === "hip" ? j.hip : p.at === "kneeA" ? j.kneeA : j.wristA;
       out.push({ k: "circle", c: v(at), r: 6.5, role: "prop" }, { k: "circle", c: v(at), r: 1.6, role: "near", fill: true });

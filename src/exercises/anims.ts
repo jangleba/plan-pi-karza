@@ -6,7 +6,9 @@ export type Prop =
   | { t: "line"; a: Vec; b: Vec }
   | { t: "dot"; at: Vec; r: number }
   | { t: "plate"; at: "shoulder" | "wristA" | "hip" | "kneeA" }
-  | { t: "tie"; from: "wristA" | "ankleA" | "hip"; to: Vec };
+  | { t: "tie"; from: "wristA" | "ankleA" | "hip"; to: Vec }
+  /** Piłka pod kostką bliższej nogi (toczy się razem z nią). */
+  | { t: "ball"; r: number };
 
 export interface Anim {
   /** „cycle” – płynna pętla; „fade” – po ostatniej pozie krótkie zanikanie i start od nowa (ruchy, które nie wracają). */
