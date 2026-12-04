@@ -16,7 +16,7 @@ import { SWAPS, validateSwaps } from "./swaps";
 import { LEGACY_VARIANTS, PUBLISHED_RESEARCH, VARIANTS } from "./variants";
 import { validateSessionAndWeek } from "./week";
 import { GEAR } from "./gear";
-import { GOAL_TEMPLATES, pickStrengthTemplate } from "./templates";
+import { GOAL_TEMPLATES, pickStrengthTemplate, withWarmup } from "./templates";
 import { formatRx } from "./rx";
 import type { AthleteContext, ExerciseVariant } from "./types";
 
@@ -599,5 +599,17 @@ describe("domyślnie nic nie jest pomijane z powodu umiejętności ani nadzoru",
   it("tryb restrykcyjny nadal blokuje (przełącznik produktu)", () => {
     expect(qualify(VARIANTS["back-squat"]!, ctx0({ strict: true })).ok).toBe(false);
     expect(qualify(VARIANTS["back-squat"]!, ctx0({ strict: false })).ok).toBe(true);
+  });
+});
+
+describe("przerwa między seriami", () => {
+  it("pozycje robocze mają restS, rozgrzewka nie", () => {
+    const t = withWarmup(intensity);
+    const s = generateSession(ctx0({ strict: false, age: 20 }), t, { date: "d", deload: false });
+    const blocks = toBlocks(s);
+    const warm = blocks.find((b) => b.title === "Warm-up")!;
+    expect(warm.items.every((i) => i.restS === undefined)).toBe(true);
+    const work = blocks.filter((b) => b.title !== "Warm-up").flatMap((b) => b.items);
+    expect(work.some((i) => (i.restS ?? 0) >= 90)).toBe(true);
   });
 });

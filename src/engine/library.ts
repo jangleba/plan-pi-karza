@@ -101,6 +101,8 @@ export interface Item {
   needsConfirm?: boolean;
   /** Krótka uwaga przy ćwiczeniu, gdy nie potwierdzono umiejętności lub nadzoru (np. „naucz się pod okiem trenera”). */
   confirmNote?: string;
+  /** Przerwa między seriami w sekundach (silnik ćwiczeń); brak = nie pokazujemy. */
+  restS?: number;
   exerciseId: string;
   sets: number;
   /** Tekst powtórzeń, np. "3", "30 m", "5 / stronę". */

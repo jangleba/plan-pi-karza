@@ -22,6 +22,9 @@ interface Props {
 }
 
 /** Sesja jako ponumerowane bloki trenera: nagłówek, literki a / b / c, jedna linia „jak robić”. */
+/** Przerwa między seriami: 90 s → „1,5 min”, 180 s → „3 min”, 45 s → „45 s”. */
+const restLabel = (s: number): string => (s < 60 ? `${s} s` : `${(s / 60).toString().replace(".", ",")} min`);
+
 export function SessionBlocks({ blocks, mode, log, weights, onWeight, onOpen, onChange }: Props) {
   return (
     <ol className="mt-4 flex flex-col gap-4">
@@ -53,6 +56,7 @@ export function SessionBlocks({ blocks, mode, log, weights, onWeight, onOpen, on
                         <span className="block text-xs text-muted">
                           {i.sets} × {i.reps}
                           {i.pctRM ? ` · ${i.pctRM[0]}–${i.pctRM[1]}% maks.${target ? ` (≈ ${target} kg, orientacyjnie)` : ""}` : ""}
+                          {i.restS ? ` · przerwa ${restLabel(i.restS)}` : ""}
                           {i.note ? ` · ${i.note}` : ""}
                         </span>
                         {i.needsConfirm && <span className="block text-xs text-ink/80">{i.confirmNote ?? "do potwierdzenia"}</span>}
