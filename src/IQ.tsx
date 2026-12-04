@@ -4,8 +4,10 @@ import { GOAL, localISO } from "./engine";
 import type { Vec } from "./engine";
 import { SITUATIONS, VARIANTS, betterPlan, createScenario, classLabel, classify, coachSteps, cross, crossPlan, feint, introText, firstAction, freshSeed, randomScenario, firstLoss, pass, rateOptions, record, setUser, shoot, snapshotAtOrBefore, startRecording, step } from "./engine/sim";
 import type { FeintKind } from "./engine/sim";
-import type { Recording, Situation, Variant, World } from "./engine/sim";
+import type { OptionResult, Recording, Situation, Variant, World } from "./engine/sim";
 import { addAttempt } from "./iq/attempts-store";
+import { Quiz, Board } from "./iq/Quiz";
+import { scoped } from "./lib/store";
 import { ResultSheet, type ResultBundle } from "./iq/ResultSheet";
 import { LargeTitle } from "./ui";
 import { BALL_VISUAL_R, FIELD, FOG_COLOR, headingOf, makeBall, dashTexture, makeBallShadow, makeGoal, makePitch, makeStadium, skyTexture } from "./iq/scene";
@@ -29,8 +31,17 @@ type Act = { a: "pass" | "shot" | "cross" | "zwod" | "obrot"; id?: string };
 
 const Y = new THREE.Vector3(0, 1, 0);
 
-export default function IQ() {
+export default function IQ({ position }: { position?: string }) {
   const mount = useRef<HTMLDivElement>(null);
+  const posRef = useRef(position);
+  posRef.current = position;
+  const [quiz, setQuiz] = useState(false);
+  const [learn, setLearnState] = useState(() => { try { return scoped.getItem("iqLearn") === "1"; } catch { return false; } });
+  const learnRef = useRef(learn);
+  learnRef.current = learn;
+  const boardFn = useRef<() => void>(() => {});
+  const [board, setBoard] = useState<{ world: World; rated: OptionResult[] } | null>(null);
+  const setLearn = (v: boolean) => { setLearnState(v); try { scoped.setItem("iqLearn", v ? "1" : "0"); } catch { /* brak pamięci */ } };
   const joy = useRef({ x: 0, y: 0 });
   const arrow = useRef<HTMLDivElement>(null);
   const act = useRef<Act | null>(null);
@@ -128,7 +139,8 @@ export default function IQ() {
 
       // symulacja: 17 żywych zawodników (nasza drużyna z Tobą + rywale z bramkarzami)
       // każda sytuacja jest nowa i losowa (ziarno z losowania); „Jeszcze raz” odtwarza tę samą po ziarnie
-      let scen = randomScenario(freshSeed());
+      let scenArgs: [Variant | undefined, Situation | undefined] = [undefined, undefined]; // parametry losowania: „Jeszcze raz” musi odtworzyć dokładnie tę samą sytuację
+      let scen = randomScenario(freshSeed(), undefined, undefined, posRef.current);
       let world: World = scen.world;
       setVariant(scen.variant); setSituation(scen.situation); setRole(scen.role);
       let rec: Recording = startRecording(world);
@@ -228,9 +240,11 @@ export default function IQ() {
         }
       };
 
+      boardFn.current = () => setBoard({ world: scen.world, rated: rateOptions(scen.world) });
       reset.current = (next: boolean) => {
         if (next) attempt.current++;
-        scen = next ? randomScenario(freshSeed(), scen.situation === "press" ? scen.variant : undefined, scen.situation) : randomScenario(scen.seed);
+        if (next) scenArgs = [scen.situation === "press" ? scen.variant : undefined, scen.situation];
+        scen = randomScenario(next ? freshSeed() : scen.seed, scenArgs[0], scenArgs[1], posRef.current);
         const v = scen.variant;
         world = scen.world;
         rec = startRecording(world);
@@ -247,7 +261,7 @@ export default function IQ() {
         player = { x: dr.x, y: dr.y }; facing = { x: 1, y: 0 }; kickSt = null; act.current = null; carried = 0; outcomeT = 0;
         putActors();
         ball.position.set(player.x + 0.7, BALL_R, player.y);
-        setResult(null); setClock(0); setVariant(v); setSituation(scen.situation); setRole(scen.role); setPoss("me"); setP("intro");
+        setResult(null); setClock(0); setVariant(v); setSituation(scen.situation); setRole(scen.role); setPoss("me"); setBoard(learnRef.current ? { world: scen.world, rated: rateOptions(scen.world) } : null); setP("intro");
       };
 
       const place = (a: Actor, p: Vec, dt: number, faceTo?: Vec) => {
@@ -296,7 +310,9 @@ export default function IQ() {
         stickRef.current = stick;
 
         let moved = 0;
-        if (live && ph === "play") moved = drive(dr, stick, dt, { minX: 1, maxX: 104, minY: 1, maxY: 67 });
+        // tryb nauki: czas płynie wolniej, dopóki piłka jest u użytkownika i nie zaczął zagrania
+        const dtS = live && learnRef.current && world.ball.owner === "P" && !kickSt ? dt * 0.3 : dt;
+        if (live && ph === "play") moved = drive(dr, stick, dtS, { minX: 1, maxX: 104, minY: 1, maxY: 67 });
         else if (live && ph === "kick" && kickSt) turnTo(dr, Math.atan2(kickSt.to.y - dr.y, kickSt.to.x - dr.x), dt); // staje do celu przed zamachem
         else followCamera(dr, dt);
         player = { x: dr.x, y: dr.y };
@@ -304,9 +320,9 @@ export default function IQ() {
 
         // świat żyje także podczas zamachu i lotu piłki; stoi w intro i po rozstrzygnięciu
         if (live) {
-          const n = Math.ceil(dt / (1 / 30));
-          for (let i = 0; i < n; i++) { setUser(world, player, dr.speed > 0.3 ? Math.atan2(dr.vy, dr.vx) : dr.heading, dr.speed); step(world, dt / n); record(rec, world); }
-          clockAcc += dt; if (clockAcc > 0.1) { clockAcc = 0; setClock(world.t); }
+          const n = Math.ceil(dtS / (1 / 30));
+          for (let i = 0; i < n; i++) { setUser(world, player, dr.speed > 0.3 ? Math.atan2(dr.vy, dr.vx) : dr.heading, dr.speed); step(world, dtS / n); record(rec, world); }
+          clockAcc += dtS; if (clockAcc > 0.1) { clockAcc = 0; setClock(world.t); }
         }
         const agentOf = (id: string) => world.agents.find((a) => a.id === id)!;
         const mine = world.ball.owner === "P";
@@ -451,6 +467,7 @@ export default function IQ() {
             const rated = snap ? rateOptions(snap) : [];
             const nameOf = (id?: string) => (id === "P" ? "Ty" : world.agents.find((a) => a.id === id)?.name ?? "");
             addAttempt({ date: localISO(), variant: variantNow, situation: scen.situation, cls, first, lossAt: loss ? loss.t : null });
+            try { navigator.vibrate?.(cls === "clean" ? 14 : [24, 40, 24]); } catch { /* brak wibracji */ }
             setResult({
               title: classLabel(cls, scen.situation), kind: world.outcome.kind, cls, rec, events: [...world.events], rated, rateT: snap?.t ?? 0, nameOf,
               steps: coachSteps({ variant: variantNow, situation: scen.situation, rated, first, cls, nameOf: (id) => nameOf(id), loss }),
@@ -515,6 +532,10 @@ export default function IQ() {
   return (
     <main className="mx-auto max-w-md px-5 pb-32 pt-14">
       <LargeTitle kind="iq" title="IQ" sub={SITUATIONS.find((x) => x.id === situation)!.title} />
+      <button onClick={() => setQuiz(true)} className="mb-3 flex w-full items-center justify-between rounded-2xl bg-card px-4 py-3 text-left shadow-[0_1px_2px_rgba(20,30,50,0.05)] ring-1 ring-black/[0.04] active:scale-[0.99]">
+        <span><span className="block text-[15px] font-semibold">Szybki quiz</span><span className="block text-xs text-muted">5 pytań po 10 s, bez grania</span></span>
+        <span className="text-lg text-muted" aria-hidden="true">›</span>
+      </button>
       <div ref={card} className={land ? "z-[60] overflow-hidden bg-black" : "relative overflow-hidden rounded-3xl border border-hairline bg-hairline shadow-sm"}
         style={land ? overlayStyle(rot, vp.w, vp.h) : undefined}>
         <div ref={mount} className={land ? "h-full w-full" : "h-[58vh] min-h-[340px] w-full"} />
@@ -552,7 +573,7 @@ export default function IQ() {
 
         {phase === "intro" && (
           <div className="bw-backdrop absolute inset-0 flex items-end bg-gradient-to-t from-black/45 via-black/10 to-transparent p-4">
-            <div className="bw-sheet w-full rounded-3xl bg-white/95 p-5 backdrop-blur">
+            <div className="bw-sheet max-h-full w-full overflow-y-auto rounded-3xl bg-white/95 p-5 backdrop-blur">
               <div className="flex items-center justify-between text-xs uppercase tracking-wide text-muted">
                 <span>Sytuacja</span>
                 <span className="rounded-full bg-hairline/70 px-2 py-0.5 normal-case tracking-normal">Próba {attempt.current + 1} · {situation === "press" ? VARIANTS[variant]!.title : SITUATIONS.find((x) => x.id === situation)!.title}</span>
@@ -561,6 +582,16 @@ export default function IQ() {
               <p className="mt-2 text-[15px] leading-snug text-ink">{situation === "press" ? "Wyjdź z pressingu. Strata = kontra 3 na 2 – wtedy to Ty ją gasisz." : situation === "counter" ? "Wykorzystaj przestrzeń, zanim rywal się cofnie. Strata = kontra rywala – wtedy to Ty ją gasisz." : situation === "keeper" ? "Rozegraj piłkę spod własnej bramki. Strata tuż przy bramce to najgroźniejsza sytuacja." : "Zdecyduj: podanie w bieg, drybling albo strzał. Strata przy linii bocznej to kontra rywala."}</p>
               <p className="mt-2 text-xs text-muted">Joystick: zawodnik biegnie tam, dokąd go prowadzisz. Podanie: dotknij dowolnego kolegi (też bramkarza lub tego za plecami) albo zwróć się do niego i dotknij „Podaj”. Strzał i dośrodkowanie możesz zrobić z każdego miejsca. „Zwód” mija rywala przed Tobą (kierunek: joystick), „Obrót” – rywala z bliska z każdej strony. Gra otworzy się w poziomie na pełnym ekranie.</p>
               {fallback && <p className="mt-2 text-xs text-muted">Uproszczone postacie (nie udało się wczytać modeli).</p>}
+              <label className="mt-3 flex items-center justify-between rounded-2xl bg-canvas px-3 py-2.5 text-sm">
+                <span><span className="block font-medium">Tryb nauki</span><span className="block text-xs text-muted">Czas zwalnia, dopóki masz piłkę, a przed startem widzisz, kto jest wolny.</span></span>
+                <input type="checkbox" checked={learn} onChange={(e) => { setLearn(e.target.checked); if (!e.target.checked) setBoard(null); else boardFn.current(); }} className="h-5 w-5" />
+              </label>
+              {learn && board && board.rated.length > 0 && (
+                <div className="mt-3">
+                  <Board world={board.world} rated={board.rated} best={board.rated.find((r) => r.kept)?.id ?? ""} reveal picked={null} onPick={() => {}} />
+                  <p className="mt-2 text-xs text-muted">Zielone – piłka zostaje u nas, czerwone przerywane – przecięte; biały obrys to najlepsza opcja. W grze zagraj do wolnego kolegi, zanim pressing się zamknie.</p>
+                </div>
+              )}
               <button onClick={() => { setP("play"); enterLand(); }} className="bw-grad mt-4 w-full rounded-2xl py-3.5 text-base font-medium">Graj</button>
               <button onClick={() => setEditor(true)} className="mt-2 w-full rounded-2xl py-2.5 text-sm text-accent">Mój zawodnik: wygląd i numer</button>
             </div>
@@ -568,8 +599,9 @@ export default function IQ() {
         )}
       </div>
 
+      {quiz && <Quiz position={position} onClose={() => setQuiz(false)} />}
       {editor && <LookEditor initial={myLook} onSave={(l) => { setMyLook(l); setEditor(false); }} onClose={() => setEditor(false)} />}
-      {result && <ResultSheet r={result} onNext={() => reset.current(true)} onSame={() => reset.current(false)} />}
+      {result && <ResultSheet r={result} onNext={() => { reset.current(true); if (!learnRef.current) { setP("play"); enterLand(); } }} onSame={() => { reset.current(false); if (!learnRef.current) { setP("play"); enterLand(); } }} />}
     </main>
   );
 }

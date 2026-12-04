@@ -48,8 +48,18 @@ export function ResultSheet({ r, onNext, onSame }: { r: ResultBundle; onNext: ()
       </ol>
       <p className="mt-3 text-[11px] text-muted">Zasady ogólne do przeglądu trenera; ocena opcji z symulacji prototypu, nie z danych meczowych.</p>
 
-      <button onClick={onNext} className="mt-6 w-full rounded-2xl bw-grad py-4 text-base font-medium">Kolejna próba: {r.nextTitle}</button>
-      <button onClick={onSame} className="mt-2 w-full rounded-2xl py-3 text-sm text-accent">Jeszcze raz: {r.sameTitle}</button>
+      {r.cls === "clean" ? (
+        <>
+          <button onClick={onNext} className="mt-6 w-full rounded-2xl bw-grad py-4 text-base font-medium">Kolejna próba: {r.nextTitle}</button>
+          <button onClick={onSame} className="mt-2 w-full rounded-2xl py-3 text-sm text-accent">Jeszcze raz: {r.sameTitle}</button>
+        </>
+      ) : (
+        <>
+          <button onClick={onSame} className="mt-6 w-full rounded-2xl bw-grad py-4 text-base font-medium">Spróbuj jeszcze raz: {r.sameTitle}</button>
+          <p className="mt-1.5 text-center text-xs text-muted">Ta sama sytuacja, żeby poprawić decyzję.</p>
+          <button onClick={onNext} className="mt-2 w-full rounded-2xl py-3 text-sm text-accent">Kolejna próba: {r.nextTitle}</button>
+        </>
+      )}
     </Sheet>
   );
 }

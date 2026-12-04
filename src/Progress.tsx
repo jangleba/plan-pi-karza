@@ -4,7 +4,8 @@ import type { HistoryEvent, Metric, Profile, Range } from "./engine";
 import { KIND_PL, fmtValue } from "./engine/progress2";
 import { Empty } from "./Sketch";
 import { LargeTitle } from "./ui";
-import { VARIANTS, attemptStats, createScenario } from "./engine/sim";
+import { SITUATIONS, VARIANTS, attemptStats, createScenario, summarizeQuiz } from "./engine/sim";
+import { loadQuiz } from "./iq/quiz-store";
 import { loadAttempts } from "./iq/attempts-store";
 import { TREND_HEX } from "./progress/trend";
 import { Heatmap } from "./progress/Heatmap";
@@ -105,7 +106,9 @@ export function Progress({ profile, refreshKey }: { profile: Profile; refreshKey
   const notes = insights({ events, metrics, today, adherence: recent, kinds, nutrition: nut });
   const attempts = useMemo(loadAttempts, [refreshKey]);
   const iq = useMemo(() => { const names = createScenario(0).agents; return attemptStats(attempts, (id) => names.find((a) => a.id === id)?.name ?? id); }, [attempts]);
-  const empty = events.length === 0 && attempts.length === 0;
+  const quizRounds = useMemo(loadQuiz, [refreshKey]);
+  const quiz = useMemo(() => summarizeQuiz(quizRounds), [quizRounds]);
+  const empty = events.length === 0 && attempts.length === 0 && quizRounds.length === 0;
   const legend: Array<[string, string]> = [[TREND_HEX.green, "postęp"], [TREND_HEX.orange, "lekki spadek"], [TREND_HEX.red, "regres"]];
 
   return (
@@ -231,13 +234,30 @@ export function Progress({ profile, refreshKey }: { profile: Profile; refreshKey
               <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-full border border-btn-line" />strata odzyskana</span>
               <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-full border border-dashed border-muted/60" />strata i kontra</span>
             </div>
+            {iq.trend && <p className="mb-3 text-sm text-muted">Trend: {iq.trend.dir === "up" ? "rośnie" : iq.trend.dir === "down" ? "spada" : "bez zmian"} ({iq.trend.before}% → {iq.trend.last}% w ostatnich 10 próbach)</p>}
             <ul className="space-y-1.5 border-t border-hairline pt-3 text-[15px]">
-              {iq.byVariant.map((v) => (
-                <li key={v.variant} className="flex justify-between"><span>{VARIANTS[v.variant]?.title ?? `Wariant ${v.variant + 1}`}</span><span className="tabular-nums text-muted">{v.clean} z {v.total}</span></li>
+              {iq.bySituation.map((v) => (
+                <li key={v.situation} className="flex justify-between"><span>{SITUATIONS.find((x) => x.id === v.situation)?.title ?? v.situation}</span><span className="tabular-nums text-muted">{v.clean} z {v.total}</span></li>
               ))}
             </ul>
             {iq.mistake && <p className="mt-3 border-l-2 border-btn-line pl-3 text-[15px] leading-snug">Najczęstszy błąd: {iq.mistake.text} ({iq.mistake.count}×).</p>}
             <p className="mt-3 text-[11px] text-muted">Bez punktów: liczy się, czy akcja skończyła się bez straty piłki.</p>
+          </section>
+        </>
+      )}
+
+      {quiz && (
+        <>
+          {label("IQ · quiz")}
+          <section className={`${card} px-5 py-4`}>
+            <div className="flex items-end justify-between">
+              <div>
+                <div className="text-[34px] font-semibold leading-none tabular-nums">{quiz.safePct}<span className="text-base font-normal text-muted">%</span></div>
+                <div className="mt-1 text-xs text-muted">bezpiecznych podań · {quiz.total} pytań</div>
+              </div>
+              <div className="text-right"><div className="text-[22px] font-semibold leading-none tabular-nums">{quiz.bestPct}%</div><div className="mt-1 text-xs text-muted">najlepszych</div></div>
+            </div>
+            {quiz.weakest && <p className="mt-3 border-l-2 border-btn-line pl-3 text-[15px] leading-snug">Najsłabiej: {quiz.weakest.title} ({quiz.weakest.pct}% bezpiecznych). Ćwicz to w IQ.</p>}
           </section>
         </>
       )}

@@ -261,7 +261,7 @@ function Main({ scope, email, onLogin, invite, onInviteClose }: { scope: Scope; 
       {tab === "lab" && <Lab />}
       {tab === "iq" && (
         <Suspense fallback={<Skeleton title="IQ" />}>
-          <IQ />
+          <IQ position={profile.position} />
         </Suspense>
       )}
       {tab === "fuel" && <Fuel profile={profile} />}
