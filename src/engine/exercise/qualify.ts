@@ -23,7 +23,7 @@ export function availableTokens(equipment: Equipment[], declared: AthleteContext
 }
 
 export type QualCode =
-  | "not_published" | "incomplete_content" | "age" | "no_setup" | "missing_prerequisite"
+  | "not_published" | "incomplete_content" | "age" | "minor_risk" | "no_setup" | "missing_prerequisite"
   | "supervision_required" | "familiarity_required" | "user_avoided" | "upper_only" | "near_match" | "new_heavy_in_season";
 export type Qualification =
   | { ok: true; /** Brakujące, niepotwierdzone wymagania ruchu niskiego ryzyka: ćwiczenie jest w planie z prośbą o potwierdzenie. */ soft?: string[] }
@@ -62,7 +62,12 @@ export function bestSetup(v: ExerciseVariant, ctx: AthleteContext): { ok: boolea
   return best ?? { ok: true, missing: [] };
 }
 
+/** Najbardziej ryzykowne ruchy: poniżej 18 lat i na poziomie początkującym zastępujemy je lżejszym wariantem, dopóki zawodnik ich nie wykonał. */
+export const MINOR_RISK_IDS = ["depth-jump-hurdle", "hang-power-clean", "nordic-assisted"];
+
 function qualifyRest(v: ExerciseVariant, ctx: AthleteContext, opts: { ignorePrefs?: boolean }): Qualification {
+  if (ctx.age < 18 && ctx.level === "beginner" && MINOR_RISK_IDS.includes(v.id) && !ctx.familiarVariants.includes(v.id))
+    return { ok: false, code: "minor_risk", messagePl: "Na start wybieramy lżejszy wariant tego ruchu." };
   if (v.familiarityRequired && !ctx.familiarVariants.includes(v.id))
     return { ok: false, code: "familiarity_required", messagePl: "Najpierw wykonaj łatwiejszy wariant tego ruchu." };
   if (ctx.sessionVariant === "upper" && v.lowerBody)
