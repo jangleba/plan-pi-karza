@@ -298,7 +298,7 @@ export function SessionSheet({
             <SessionBlocks blocks={adapted.blocks} mode={module === "strength" ? "alternate" : "sequence"} log={log} weights={weights} onWeight={(k, v) => setWeights({ ...weights, [k]: v })} onOpen={(id, note) => setInfo({ id, note })} onChange={(id) => setChangeMode({ kind: "item", itemId: id })} />
             <div className="mt-3 grid grid-cols-2 gap-2">
               <button type="button" onClick={() => setChangeMode({ kind: "add" })} className="rounded-xl bg-canvas py-2.5 text-sm">Dodaj ćwiczenie</button>
-              {plan && plan.omitted.length > 0 && <button type="button" onClick={() => setChangeMode({ kind: "omitted" })} className="rounded-xl bg-canvas py-2.5 text-sm">Pominięte: {plan.omitted.length}</button>}
+              {plan && plan.omitted.some((o) => o.code === "no_setup") && <button type="button" onClick={() => setChangeMode({ kind: "omitted" })} className="rounded-xl bg-canvas py-2.5 text-sm">Brak sprzętu: {plan.omitted.filter((o) => o.code === "no_setup").length}</button>}
             </div>
             <button type="button" onClick={() => setGearOpen(true)} className="mt-2 text-xs text-muted underline">Mój sprzęt (gumy, hantle i inne)</button>
           </>

@@ -33,3 +33,6 @@ stan silnika jest lokalny (bez synchronizacji z chmurą); sesje biegowe (MAS) ni
 
 ## Synchronizacja stanu silnika
 Migracja `0010_exercise_state.sql`: tabela `exercise_state` (jeden dokument na użytkownika), zapis tylko za zgodą na synchronizację danych zdrowotnych, wycofanie zgody usuwa dokument, eksport i usunięcie konta go obejmują. Scalanie po zalogowaniu: historia po identyfikatorze, ustawienia od nowszej strony. Migrację trzeba wdrożyć w Supabase razem z wersją aplikacji.
+
+## Decyzja produktu: pełne sesje, nic nie jest pomijane (zmienia zlecenie v1.0 pkt 4)
+Domyślnie (`strict: false` w `AthleteContext`) niepotwierdzone umiejętności i brak nadzoru **nie wykluczają** ćwiczenia: jest w planie z dopiskiem „do potwierdzenia” albo „naucz się pod okiem trenera” (ruchy wysokiego ryzyka). Wykluczają nadal: wiek poniżej minimum, brak sprzętu (wtedy wchodzi inne ćwiczenie tej funkcji), status „kandydat” oraz dzień po meczu (tylko góra) – a sesja jest wtedy uzupełniana innymi ćwiczeniami do liczby z szablonu. Tryb restrykcyjny z pierwotnego zlecenia (`strict: true`) zostaje w kodzie i w testach jako przełącznik produktu.

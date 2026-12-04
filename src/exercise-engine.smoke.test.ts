@@ -23,15 +23,16 @@ const buttons = () => [...document.body.querySelectorAll("button")];
 const click = async (text: string) => { const b = buttons().find((x) => x.textContent?.includes(text)); expect(b, text).toBeTruthy(); await act(async () => b!.click()); };
 const render = () => act(async () => root.render(createElement(SessionSheet, { day, checkIn, checkedIn: true, weekInCycle: 3, level: "beginner", position: "pomocnik", hasGym: true, equipment: ["gym", "bodyweight"], age: 16, onClose: () => {} })));
 
-it("sesja siłowa przechodzi przez silnik: pominięcia z powodem, odblokowanie i zmiana zapisują stan", async () => {
+it("sesja siłowa jest pełna: nic nie odpada z powodu umiejętności ani nadzoru, są tylko dopiski; potwierdzenie przy ćwiczeniu zapisuje stan", async () => {
   await render();
   const text = () => document.body.textContent ?? "";
-  expect(text()).not.toContain("Hang Power Clean"); // wymaga nadzoru – nie trafia do planu 16-latka
-  expect(text()).toContain("Goblet Squat"); // ruch niskiego ryzyka jest w planie z prośbą o potwierdzenie
+  expect(text()).toContain("Hang Power Clean"); // pełna sesja trenera, także dla 16-latka
+  expect(text()).toContain("naucz się pod okiem trenera");
   expect(text()).toContain("do potwierdzenia");
-  await click("Pominięte:");
-  expect(text()).toContain("wymaga bieżącego nadzoru");
-  await click("Potwierdzam, że to umiem");
+  expect(text()).not.toContain("Pominięte");
+  const soft = [...document.body.querySelectorAll('[aria-label^="Zmień:"]')].find((b) => b.closest("div")?.parentElement?.textContent?.includes("do potwierdzenia")) as HTMLButtonElement;
+  await act(async () => soft.click());
+  await click("Umiem to ćwiczenie");
   const st = loadExerciseState();
   expect(Object.keys(st.competences).length).toBeGreaterThan(0);
   expect(Object.values(st.competences).every((c) => c.source === "self_assessed")).toBe(true);

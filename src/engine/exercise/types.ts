@@ -95,6 +95,8 @@ export interface AthleteContext {
   weekLoad?: "ok" | "high" | "veryHigh";
   /** Aktualny wynik MAS (pomiar, nie samoocena). */
   masKnown?: boolean;
+  /** Tryb restrykcyjny: niepotwierdzone wymagania i brak nadzoru blokują ćwiczenie (domyślnie wyłączony – patrz qualify). */
+  strict?: boolean;
 }
 
 export interface Slot {

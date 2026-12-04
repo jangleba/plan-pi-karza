@@ -99,6 +99,8 @@ export interface Item {
   hyp?: boolean;
   /** Ćwiczenie jest w planie, ale zawodnik nie potwierdził jeszcze, że je umie (ruch niskiego ryzyka). */
   needsConfirm?: boolean;
+  /** Krótka uwaga przy ćwiczeniu, gdy nie potwierdzono umiejętności lub nadzoru (np. „naucz się pod okiem trenera”). */
+  confirmNote?: string;
   exerciseId: string;
   sets: number;
   /** Tekst powtórzeń, np. "3", "30 m", "5 / stronę". */
