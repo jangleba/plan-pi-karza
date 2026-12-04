@@ -26,7 +26,7 @@ const intensity = TEMPLATES.find((t) => t.id === "strength-intensity")!;
 
 const ctx0 = (o: Partial<AthleteContext> = {}): AthleteContext => ({
   age: 16, level: "beginner", equipment: ["gym", "bodyweight"], declared: { equipment: [], environment: [], people: [] },
-  competences: {}, qualifiedSupervision: false, familiarVariants: [], prefs: {}, seed: "s1", weekInCycle: 3, ...o,
+  competences: {}, qualifiedSupervision: false, familiarVariants: [], prefs: {}, seed: "s1", weekInCycle: 3, strict: true, ...o,
 });
 /** Zawodnik, który potwierdził wszystko i zadeklarował cały sprzęt – do testów ścieżek zaawansowanych. */
 function fullCtx(o: Partial<AthleteContext> = {}): AthleteContext {
@@ -183,7 +183,7 @@ describe("generowanie", () => {
 describe("pełna sesja po jednym potwierdzeniu", () => {
   const run = (t: (typeof TEMPLATES)[number], equipment: AthleteContext["equipment"]) => {
     let st = emptyState();
-    const mk = () => generateSession(buildContext(st, { age: 16, level: "beginner", equipment, weekInCycle: 3 }), t, { date: "d", deload: false });
+    const mk = () => generateSession(buildContext(st, { age: 16, level: "beginner", equipment, weekInCycle: 3, strict: true }), t, { date: "d", deload: false });
     const before = allItems(mk()).length;
     for (let i = 0; i < 4; i++) { const s = mk(); const us = selfConfirmable(s.omitted.map((o) => o.unlock)); if (!us.length) break; st = applyUnlocks(st, us, "d"); }
     const after = mk();
@@ -193,7 +193,7 @@ describe("pełna sesja po jednym potwierdzeniu", () => {
     const r = run(intensity, ["gym", "bodyweight"]);
     expect(r.after.omitted.map((o) => o.code).every((c) => c === "supervision_required")).toBe(true);
     expect(allItems(r.after).length).toBeGreaterThanOrEqual(r.total - 2);
-    expect(r.before).toBeLessThan(allItems(r.after).length);
+    expect(r.before).toBeLessThanOrEqual(allItems(r.after).length); // uzupełnienie dopełnia sesję także przed potwierdzeniem
     expect(Object.values(r.st.competences).every((c) => c.source === "self_assessed")).toBe(true); // nic nie jest oceną trenera
   });
   it("sprint działa na boisku domyślnym (miejsce i stożki w bazie) po potwierdzeniu opanowania", () => {
@@ -560,5 +560,36 @@ describe("scalanie stanu silnika z chmurą", () => {
     saveExerciseState(emptyState()); saveExerciseState(emptyState(), { silent: true });
     off();
     expect(n).toBe(1);
+  });
+});
+
+describe("domyślnie nic nie jest pomijane z powodu umiejętności ani nadzoru", () => {
+  const free = (o: Partial<AthleteContext> = {}) => ctx0({ strict: false, ...o });
+  it("początkujący 16-latek dostaje pełną sesję; ćwiczenia z nadzorem i bez potwierdzenia mają dopiski, nic nie odpada", () => {
+    const s = generateSession(free(), intensity, { date: "d", deload: false });
+    const total = intensity.blocks.reduce((a, b) => a + b.items.length, 0);
+    expect(allItems(s)).toHaveLength(total);
+    expect(s.omitted).toEqual([]);
+    const clean = allItems(s).find((i) => i.variantId === "hang-power-clean")!;
+    expect(clean.soft).toContain("supervision");
+    const blocks = toBlocks(s).flatMap((b) => b.items);
+    expect(blocks.find((i) => i.exerciseId === "hang-power-clean")?.confirmNote).toBe("naucz się pod okiem trenera");
+    expect(blocks.find((i) => i.exerciseId === "facepull")?.confirmNote).toBe("do potwierdzenia");
+  });
+  it("brak sprzętu nadal zamienia na inne ćwiczenie tej funkcji, a sesja zostaje pełna", () => {
+    const s = generateSession(free({ equipment: ["bodyweight"] }), intensity, { date: "d", deload: false });
+    expect(allItems(s).length).toBeGreaterThanOrEqual(intensity.blocks.reduce((a, b) => a + b.items.length, 0) - 1);
+    for (const i of allItems(s)) expect(qualify(VARIANTS[i.variantId]!, free({ equipment: ["bodyweight"] })).ok).toBe(true);
+  });
+  it("dzień po meczu (tylko góra): sesja jest uzupełniona innymi ćwiczeniami na górę ciała do liczby z szablonu", () => {
+    const s = generateSession(free({ sessionVariant: "upper", mdPhase: "MD+1" }), intensity, { date: "d", deload: false });
+    const total = intensity.blocks.reduce((a, b) => a + b.items.length, 0);
+    expect(allItems(s)).toHaveLength(total);
+    expect(allItems(s).every((i) => !VARIANTS[i.variantId]!.lowerBody)).toBe(true);
+    expect(s.blocks.some((b) => b.title === "Uzupełnienie")).toBe(true);
+  });
+  it("tryb restrykcyjny nadal blokuje (przełącznik produktu)", () => {
+    expect(qualify(VARIANTS["back-squat"]!, ctx0({ strict: true })).ok).toBe(false);
+    expect(qualify(VARIANTS["back-squat"]!, ctx0({ strict: false })).ok).toBe(true);
   });
 });

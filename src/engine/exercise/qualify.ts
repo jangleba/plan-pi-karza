@@ -100,21 +100,27 @@ export function qualify(v: ExerciseVariant, ctx: AthleteContext, opts: { ignoreP
     const people = s.option?.people.filter((p) => s.missing.includes(p)) ?? [];
     return { ok: false, code: "no_setup", missing: s.missing, messagePl: people.length ? "Potrzebna osoba do pomocy – nie zakładamy jej bez zgłoszenia." : "Brakuje sprzętu lub miejsca do tego ćwiczenia.", unlock: people.length ? undefined : { kind: "gear", tokens: s.missing, variantId: v.id } };
   }
-  if (v.supervision === "qualified_required" && !ctx.qualifiedSupervision)
-    return { ok: false, code: "supervision_required", messagePl: "To ćwiczenie wymaga bieżącego nadzoru wykwalifikowanej osoby.", unlock: { kind: "supervision", tokens: [], variantId: v.id } };
-  if (v.supervision === "qualified_required") {
-    const needCoach = v.prerequisites.filter((p) => ctx.competences[p]?.source !== "coach_assessed" && ctx.competences[p]?.source !== "previously_trained" && p.startsWith("qualified_instruction"));
-    if (needCoach.length) return { ok: false, code: "missing_prerequisite", missing: needCoach, messagePl: "Potrzebne przeszkolenie lub ocena trenera.", unlock: { kind: "competence", tokens: needCoach, variantId: v.id } };
-  }
+  const needSupervision = v.supervision === "qualified_required" && !ctx.qualifiedSupervision;
+  const needCoach = v.supervision === "qualified_required" ? v.prerequisites.filter((p) => ctx.competences[p]?.source !== "coach_assessed" && ctx.competences[p]?.source !== "previously_trained" && p.startsWith("qualified_instruction")) : [];
   const miss = missingPrerequisites(v, ctx);
-  if (miss.length && !isHighRisk(v)) {
-    const soft = miss;
-    const rest = qualifyRest(v, ctx, opts);
-    return rest.ok ? { ok: true, soft } : rest;
+  if (ctx.strict) {
+    // tryb restrykcyjny (zlecenie v1.0): niepotwierdzone wymagania blokują ćwiczenie; domyślnie wyłączony
+    if (needSupervision)
+      return { ok: false, code: "supervision_required", messagePl: "To ćwiczenie wymaga bieżącego nadzoru wykwalifikowanej osoby.", unlock: { kind: "supervision", tokens: [], variantId: v.id } };
+    if (needCoach.length) return { ok: false, code: "missing_prerequisite", missing: needCoach, messagePl: "Potrzebne przeszkolenie lub ocena trenera.", unlock: { kind: "competence", tokens: needCoach, variantId: v.id } };
+    if (miss.length && !isHighRisk(v)) {
+      const rest = qualifyRest(v, ctx, opts);
+      return rest.ok ? { ok: true, soft: miss } : rest;
+    }
+    if (miss.length)
+      return { ok: false, code: "missing_prerequisite", missing: miss, messagePl: "Nie potwierdzono opanowania wymaganych elementów.", unlock: { kind: "competence", tokens: miss, variantId: v.id } };
+    return qualifyRest(v, ctx, opts);
   }
-  if (miss.length)
-    return { ok: false, code: "missing_prerequisite", missing: miss, messagePl: "Nie potwierdzono opanowania wymaganych elementów.", unlock: { kind: "competence", tokens: miss, variantId: v.id } };
-  return qualifyRest(v, ctx, opts);
+  // domyślnie: zakładamy, że zawodnik to umie albo się nauczy – ćwiczenie jest w planie z dopiskiem; nic nie jest pomijane z powodu umiejętności ani nadzoru
+  const rest = qualifyRest(v, ctx, opts);
+  if (!rest.ok) return rest;
+  const soft = [...(needSupervision ? ["supervision"] : []), ...needCoach, ...miss.filter((m) => !needCoach.includes(m))];
+  return soft.length ? { ok: true, soft } : { ok: true };
 }
 
 /** Rozdziela brakujące elementy na sprzęt, środowisko i osoby (do zapisu deklaracji zawodnika). */

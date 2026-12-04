@@ -1,6 +1,6 @@
 import { LADDERS } from "../bodyweight";
 import type { Block, Item, SessionTemplate } from "../library";
-import { qualify, type Qualification } from "./qualify";
+import { isHighRisk, qualify, type Qualification } from "./qualify";
 import { POLICY_VERSION, formatRx, prescribe, rxFromItem, rxNote } from "./rx";
 import { SWAPS, swapsFrom } from "./swaps";
 import { VARIANTS } from "./variants";
@@ -82,6 +82,16 @@ export function chooseVariant(ctx: AthleteContext, slot: Slot, elig: Eligibility
   return { v, code: first ? "preferred" : "fallback", reasonPl: first ? "Podstawowy wybór dla tego miejsca w sesji." : "Pierwszy wybór nie spełniał wymagań (sprzęt, opanowanie lub nadzór), więc wzięto najbliższy dopuszczony wariant." };
 }
 
+/**
+ * Uzupełnienie sesji: plan ma mieć tyle ćwiczeń, ile szablon, także gdy część odpadła z powodu dnia (np. dzień po meczu = tylko góra) albo sprzętu.
+ * Wybieramy kolejne dopuszczone ćwiczenia z krótkiej, uporządkowanej listy dla danej strefy ciała (nowa recepta, bez powtórzeń).
+ */
+const FILLERS = {
+  upper: ["db-row", "facepull", "incline-push-up", "push-up", "research-chest-supported-dumbbell-row", "research-seated-cable-row", "ext-banded-row", "research-dumbbell-overhead-press", "ext-dumbbell-lateral-raise", "ext-dumbbell-biceps-curl", "ext-dumbbell-triceps-extension", "research-front-plank", "research-pallof-press", "research-dead-bug", "research-band-pull-apart", "research-scapular-pull-up", "research-lat-pulldown", "research-incline-dumbbell-bench-press", "research-dumbbell-floor-press", "research-hollow-body-hold", "side-plank"],
+  lower: ["bw-squat", "glute-bridge", "split-squat", "sl-glute-bridge", "sl-calf-raise", "research-reverse-lunge", "research-wall-sit", "research-glute-bridge-march", "research-forward-lunge", "research-step-down", "knee-iso-push"],
+  sprint: ["skip-przejscia", "ankling", "research-a-skip", "research-high-knee-run", "sprint-30", "research-rolling-start-acceleration", "research-progressive-build-up-run", "research-falling-start-acceleration", "pogo-jumps"],
+} as const;
+
 export function generateSession(ctx: AthleteContext, template: SessionTemplate, opts: { date: string; deload: boolean }, pool: Pool = VARIANTS): GeneratedSession {
   const phase = phaseOf(template, opts.deload);
   const used = new Set<string>();
@@ -136,6 +146,29 @@ export function generateSession(ctx: AthleteContext, template: SessionTemplate, 
     if (items.length) blocks.push({ title: b.title, items });
   });
   const notes: string[] = [];
+  // uzupełnienie do liczby ćwiczeń szablonu: sesja ma być pełna także po odpadnięciu części pozycji (np. dzień po meczu = tylko góra)
+  const target = template.blocks.reduce((a, b) => a + b.items.length, 0);
+  const have = blocks.reduce((a, b) => a + b.items.length, 0);
+  if (have < target) {
+    const upperDay = ctx.sessionVariant === "upper" || omitted.some((o) => o.code === "upper_only");
+    const lowerLost = !upperDay && omitted.some((o) => pool[o.plannedVariantId]?.lowerBody);
+    const zone: keyof typeof FILLERS = template.module === "sprint" ? "sprint" : upperDay ? "upper" : lowerLost ? "lower" : "upper";
+    const extra: PlannedItem[] = [];
+    for (const id of FILLERS[zone]) {
+      if (have + extra.length >= target) break;
+      const v = pool[id];
+      if (!v || used.has(id) || ctx.prefs[id]?.mode === "skip_next") continue;
+      const q = qualify(v, ctx);
+      if (!q.ok) continue;
+      used.add(id);
+      const itemId = `${opts.date}:${template.id}/fill${extra.length}`;
+      const selId = `sel:${itemId}`;
+      const slot: Slot = { id: `${template.id}/fill${extra.length}`, fn: v.functions[0] ?? "unknown", role: "accessory", preferred: [id], blockTitle: "Uzupełnienie" };
+      selections[selId] = { id: selId, itemId, slotId: slot.id, variantId: id, code: "backfill", reasonPl: "Uzupełnienie sesji do pełnej liczby ćwiczeń.", rejected: [], policyVersion: POLICY_VERSION, seed: ctx.seed };
+      extra.push({ itemId, slot, variantId: id, variantVersion: v.version, rx: prescribe(v, "accessory", phase), selectionId: selId, ...(q.soft?.length ? { soft: q.soft } : {}) });
+    }
+    if (extra.length) blocks.push({ title: "Uzupełnienie", items: extra });
+  }
   return { id: `${opts.date}:${template.id}`, date: opts.date, templateId: template.id, module: template.module, version: 1, blocks, omitted, selections, notes, requiredFns: [...requiredFns] };
 }
 
@@ -152,7 +185,7 @@ export function toBlocks(session: GeneratedSession): Block[] {
   return session.blocks.map((b) => ({
     title: b.title,
     items: b.items.map((i): Item => ({
-      id: i.itemId, exerciseId: i.variantId, sets: i.rx.sets, reps: formatRx(i.rx), ...(i.soft?.length ? { needsConfirm: true } : {}),
+      id: i.itemId, exerciseId: i.variantId, sets: i.rx.sets, reps: formatRx(i.rx), ...(i.soft?.length ? { needsConfirm: true, confirmNote: i.soft.includes("supervision") || (VARIANTS[i.variantId] && isHighRisk(VARIANTS[i.variantId]!)) ? "naucz się pod okiem trenera" : "do potwierdzenia" } : {}),
       ...((i.note ?? rxNote(i.rx)) ? { note: (i.note ?? rxNote(i.rx))! } : {}),
       ...(i.rx.type === "strength" && i.rx.load.pctRM ? { pctRM: i.rx.load.pctRM } : {}),
     })),

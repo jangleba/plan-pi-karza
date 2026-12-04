@@ -79,8 +79,8 @@ export function ExerciseChangeSheet({ mode, session, ctx, onApply, onUnlock, onC
       {msg && <p className="mb-2 rounded-xl border border-hairline bg-canvas px-3 py-2 text-sm">{msg}</p>}
       {cur.soft?.length ? (
         <div className="mb-3 rounded-2xl bg-canvas p-3">
-          <p className="text-sm">Nie wiemy, czy umiesz to ćwiczenie. Jeśli tak, potwierdź; jeśli nie, zamień je na inne.</p>
-          <button type="button" onClick={() => { onUnlock({ kind: "competence", tokens: cur.soft!, variantId: cur.variantId }); onClose(); }} className="mt-2 rounded-xl bw-grad px-3 py-1.5 text-sm font-medium">Umiem to ćwiczenie</button>
+          <p className="text-sm">Nie wiemy, czy umiesz to ćwiczenie. Potwierdź, jeśli tak; jeśli nie, naucz się go (przy trudniejszych – pod okiem trenera) albo zamień na inne.</p>
+          <button type="button" onClick={() => { const comp = cur.soft!.filter((t) => t !== "supervision"); onUnlock([...(comp.length ? [{ kind: "competence" as const, tokens: comp, variantId: cur.variantId }] : []), ...(cur.soft!.includes("supervision") ? [{ kind: "supervision" as const, tokens: [], variantId: cur.variantId }] : [])]); onClose(); }} className="mt-2 rounded-xl bw-grad px-3 py-1.5 text-sm font-medium">Umiem to ćwiczenie</button>
         </div>
       ) : null}
       <h3 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted">Zamień na</h3>
