@@ -41,19 +41,19 @@ function useCountUp(to: number, run: boolean, ms = 800): number {
   return v;
 }
 
-function Ring({ value, done, onTap }: { value: number; done: boolean; onTap: () => void }) {
+function Ring({ value, done, onTap, small = false }: { value: number; done: boolean; onTap: () => void; small?: boolean }) {
   const r = 70, c = 2 * Math.PI * r;
   const shown = useCountUp(value, done);
   return (
-    <button onClick={onTap} className="relative block h-[116px] w-[116px] shrink-0" aria-label="Check-in">
+    <button onClick={onTap} className={`relative block shrink-0 ${small ? "h-[76px] w-[76px]" : "h-[116px] w-[116px]"}`} aria-label="Check-in">
       <svg viewBox="0 0 160 160" className="h-full w-full -rotate-90">
         <circle cx="80" cy="80" r={r} fill="none" stroke="var(--color-hairline)" strokeWidth="11" />
         <circle cx="80" cy="80" r={r} fill="none" stroke="var(--color-accent)" strokeWidth="11" strokeLinecap="round"
           strokeDasharray={c} strokeDashoffset={done ? c * (1 - value / 100) : c} style={{ transition: "stroke-dashoffset 0.9s cubic-bezier(0.2, 0.8, 0.2, 1)" }} />
       </svg>
       <span className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-[34px] font-semibold leading-none tabular-nums tracking-tight">{done ? shown : "?"}</span>
-        <span className="mt-1 text-[10px] text-muted">{done ? "gotowość" : "dotknij"}</span>
+        <span className={`${small ? "text-[24px]" : "text-[34px]"} font-semibold leading-none tabular-nums tracking-tight`}>{done ? shown : "?"}</span>
+        {!small && <span className="mt-1 text-[10px] text-muted">{done ? "gotowość" : "dotknij"}</span>}
       </span>
     </button>
   );
@@ -69,13 +69,11 @@ function TodayTile({ profile, index, onOpen }: { profile: Profile; index: number
   const sub = !day ? "" : s ? (s.kind === "recovery" ? "lekki dzień" : s.variant === "light" ? "lżejsza wersja" : s.variant === "upper" ? "góra ciała" : day.isClub ? "+ trening klubowy" : "pełna sesja") : day.isMatch || day.isClub || day.isOff ? "" : "odpocznij";
   const open = !!day && (!!s || day.isClub);
   return (
-    <button disabled={!open} onClick={() => day && onOpen(day)} style={rise(index)} className="bw-rise flex min-h-[148px] flex-col justify-between rounded-3xl border border-hairline bg-card p-4 text-left active:scale-[0.98] disabled:active:scale-100" aria-label="Dzisiejsza sesja">
-      <div>
-        <TileHead kind="today">Dziś w planie</TileHead>
-        <p className="mt-2.5 text-[22px] font-semibold leading-tight tracking-tight">{title}</p>
-        {sub && <p className="mt-1 text-[13px] text-muted">{sub}</p>}
-      </div>
-      <p className="mt-2 text-[12px] text-muted">{open ? "Otwórz →" : "\u00a0"}</p>
+    <button disabled={!open} onClick={() => day && onOpen(day)} style={rise(index)} className="bw-rise mb-3 flex w-full flex-col rounded-3xl border border-hairline bg-card p-5 text-left active:scale-[0.99] disabled:active:scale-100" aria-label="Dzisiejsza sesja">
+      <TileHead kind="today">Dziś w planie</TileHead>
+      <p className="mt-3 text-[30px] font-semibold leading-tight tracking-tight">{title}</p>
+      {sub && <p className="mt-1 text-[15px] text-muted">{sub}</p>}
+      {open && <span className="mt-5 block w-full rounded-2xl bw-grad py-3.5 text-center text-base font-medium">Otwórz sesję</span>}
     </button>
   );
 }
@@ -100,6 +98,7 @@ export function Start({ profile, checkIn, effective, loadNote, checkedIn, onChec
 }) {
   const [open, setOpen] = useState(false);
   const [safety, setSafety] = useState(false);
+  const [more, setMore] = useState(false);
   const [english, setEnglish] = useState(false);
   const [englishTick, setEnglishTick] = useState(0);
 
@@ -114,24 +113,28 @@ export function Start({ profile, checkIn, effective, loadNote, checkedIn, onChec
       </div>
       <h1 className="mb-6 text-[32px] font-semibold tracking-tight">{profile.name ? `Cześć, ${profile.name}` : "Dziś"}</h1>
 
-      <section className="bw-rise mb-3 flex items-center gap-4 rounded-3xl border border-hairline bg-card p-4">
-        <Ring value={readinessScore(effective)} done={checkedIn} onTap={() => setOpen(true)} />
+      <TodayTile profile={profile} index={1} onOpen={onOpenDay} />
+
+      <section className="bw-rise mb-3 flex items-center gap-4 rounded-3xl border border-hairline bg-card px-4 py-3">
+        <Ring small value={readinessScore(effective)} done={checkedIn} onTap={() => setOpen(true)} />
         <div className="min-w-0 flex-1">
-          <p key={`${checkedIn}${strainOf(effective)}`} className="bw-pop text-[19px] font-semibold leading-tight tracking-tight">{!checkedIn ? "Jak się dziś czujesz?" : restSuggested(effective) ? "Dziś lżej" : STRAIN[strainOf(effective)]}</p>
-          <p className="mt-1 text-[13px] leading-snug text-muted">{!checkedIn ? "Dotknij pierścienia." : restSuggested(effective) ? "Proponujemy regenerację." : "Gotowość orientacyjna, z Twoich odpowiedzi."}</p>
-          {loadNote && <p key={loadNote} className="bw-step mt-2 text-[12px] leading-snug text-muted">{loadNote}</p>}
-          <button onClick={() => setSafety(true)} className="mt-2 text-[11px] text-muted underline">Zasady bezpieczeństwa</button>
+          <p key={`${checkedIn}${strainOf(effective)}`} className="bw-pop text-[16px] font-semibold leading-tight tracking-tight">{!checkedIn ? "Jak się dziś czujesz?" : restSuggested(effective) ? "Dziś lżej" : STRAIN[strainOf(effective)]}</p>
+          <p className="mt-0.5 text-[13px] leading-snug text-muted">{!checkedIn ? "Dotknij kółka." : restSuggested(effective) ? "Proponujemy regenerację." : "Gotowość orientacyjna."}</p>
+          {loadNote && <p key={loadNote} className="bw-step mt-1 text-[12px] leading-snug text-muted">{loadNote}</p>}
         </div>
       </section>
 
       <WeekCard profile={profile} />
 
-      <div className="mb-6 grid grid-cols-2 gap-3">
-        <ExtraTile index={1} />
-        <TodayTile profile={profile} index={2} onOpen={onOpenDay} />
-        <GoalCard profile={profile} tile index={3} />
-        <EnglishCard tile index={4} onOpen={() => setEnglish(true)} refreshKey={englishTick} />
-      </div>
+      <button onClick={() => setMore(!more)} aria-expanded={more} className="mb-3 mt-1 w-full py-2 text-center text-sm text-muted">{more ? "Mniej ▴" : "Więcej: własne jednostki, cel, angielski ▾"}</button>
+      {more && (
+        <div className="mb-3 grid grid-cols-2 gap-3">
+          <ExtraTile index={1} />
+          <GoalCard profile={profile} tile index={2} />
+          <EnglishCard tile index={3} onOpen={() => setEnglish(true)} refreshKey={englishTick} />
+        </div>
+      )}
+      <button onClick={() => setSafety(true)} className="mb-6 block w-full text-center text-[11px] text-muted underline">Zasady bezpieczeństwa</button>
       {english && (
         <Suspense fallback={<div className="fixed inset-0 z-30 flex items-center justify-center bg-canvas text-sm text-muted" role="status">Ładowanie…</div>}>
           <EnglishModule onClose={() => { setEnglish(false); setEnglishTick((t) => t + 1); }} />
