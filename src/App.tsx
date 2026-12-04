@@ -35,7 +35,7 @@ const IQ = lazy(() => import("./IQ"));
 import { Skeleton, TabBar, type Tab } from "./Tabs";
 import { supabase } from "./lib/supabase";
 import { pullAll, pushCheckIn, pushProfile } from "./lib/sync";
-import { loadLog, saveLog } from "./engine";
+import { loadLog, saveLog, loadExerciseState, saveExerciseState, mergeStates } from "./engine";
 import { SessionSheet } from "./SessionSheet";
 import { scoped } from "./lib/store";
 
@@ -120,7 +120,7 @@ function loadTab(): Tab {
 
 const withTimeout = <T,>(p: Promise<T>, ms: number): Promise<T | null> => Promise.race([p, new Promise<null>((res) => setTimeout(() => res(null), ms))]);
 /** Dane z tego urządzenia (gość), które zawodnik może JAWNIE przenieść na konto. Zgody i potwierdzenia nigdy się nie kopiują (store.ts). */
-const IMPORT_KEYS = ["profile", "private", "history", "weightLog", "masDistance", "feelings", "runs", "look", "iqAttempts", "extras"];
+const IMPORT_KEYS = ["profile", "private", "history", "weightLog", "exerciseState", "masDistance", "feelings", "runs", "look", "iqAttempts", "extras"];
 const GUEST: Scope = { kind: "guest" };
 function guestProfileName(): string | null | undefined {
   if (!listKeys(GUEST).includes("profile")) return undefined;
@@ -150,6 +150,8 @@ function Gate({ scope, email, onLogin, invite, onInviteClose }: { scope: Scope; 
         if (r.masDistance) store("masDistance", String(r.masDistance));
         if (Object.keys(r.weightLog).length) saveLog({ ...loadLog(), ...r.weightLog });
         if (r.checkIn) store(`checkIn:${today()}`, JSON.stringify(r.checkIn));
+        // stan silnika: historia łączona, ustawienia od nowszej strony; po scaleniu odsyłamy wynik, żeby oba urządzenia się zgadzały
+        if (r.exerciseState) { const merged = mergeStates(loadExerciseState(), r.exerciseState); saveExerciseState(merged); }
       }
       if (loadGuardedProfile().kind === "none") {
         // bez profilu lokalnie i bez pewności, że konto go nie ma, onboarding nadpisałby profil z chmury

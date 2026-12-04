@@ -538,3 +538,27 @@ describe("zapis serii i RIR (opcjonalny)", () => {
     expect(suggestProgression(st, "back-squat", { strain: "none", deload: false }).options).not.toContain("raise");
   });
 });
+
+describe("scalanie stanu silnika z chmurą", () => {
+  it("historia jest sumą po identyfikatorze, a ustawienia wybiera nowsza strona (usunięta preferencja nie wraca)", async () => {
+    const { mergeStates } = await import("./history");
+    const ev = (id: string, date: string) => ({ id, sessionId: "s", exerciseId: "push-up", variantVersion: 1, date, planned: null, loadConvention: "bodyweight" as const, source: "plan" as const });
+    const local = { ...emptyState(), events: [ev("a", "2026-01-02"), ev("b", "2026-01-03")], prefs: {}, updatedAt: "2026-02-02T10:00:00Z", seed: "L" };
+    const remote = { ...emptyState(), events: [ev("b", "2026-01-03"), ev("c", "2026-01-01")], prefs: { "push-up": { mode: "avoid" as const, since: "2026-01-01" } }, updatedAt: "2026-02-01T10:00:00Z", seed: "R" };
+    const m = mergeStates(local, remote);
+    expect(m.events.map((e) => e.id)).toEqual(["c", "a", "b"]);
+    expect(m.prefs).toEqual({}); // lokalna zmiana jest nowsza: preferencja usunięta lokalnie nie wraca
+    expect(m.seed).toBe("L");
+    expect(mergeStates(remote, local).prefs).toEqual({}); // wynik nie zależy od kolejności argumentów
+    const newerRemote = { ...remote, updatedAt: "2026-03-01T00:00:00Z" };
+    expect(mergeStates(local, newerRemote).prefs).toEqual(remote.prefs);
+    expect(mergeStates(local, newerRemote).seed).toBe("R");
+  });
+  it("zapis lokalny powiadamia synchronizację, a wersja „silent” nie", async () => {
+    const { saveExerciseState, onExerciseStateSaved } = await import("./history");
+    let n = 0; const off = onExerciseStateSaved(() => { n++; });
+    saveExerciseState(emptyState()); saveExerciseState(emptyState(), { silent: true });
+    off();
+    expect(n).toBe(1);
+  });
+});
