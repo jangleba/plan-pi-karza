@@ -1,8 +1,11 @@
 import { ANIMS, type Anim } from "./anims";
 import { ANIMS_EXTRA } from "./anims2";
+import { ANIMS_FRONT } from "./anims3";
+import type { FrontAnim } from "./front";
 
 /** Wszystkie animacje (z notatek trenera i uzupełniające). */
-export const ALL_ANIMS = { ...ANIMS, ...ANIMS_EXTRA } as Record<string, Anim>;
+export const ALL_ANIMS = { ...ANIMS, ...ANIMS_EXTRA, ...ANIMS_FRONT } as Record<string, Anim | FrontAnim>;
+export const isFront = (a: Anim | FrontAnim): a is FrontAnim => (a as FrontAnim).view === "front";
 export type AnyAnimKey = string;
 
 /**
@@ -59,6 +62,21 @@ export const MEDIA: Record<string, { anim: string; shared?: boolean }> = {
   "research-a-skip": { anim: "skip", shared: true },
   "research-half-kneeling-hip-flexor-rock": { anim: "hip-flexor-rock" },
   "research-knee-to-wall-ankle-rock": { anim: "ankle-rock" },
+  "research-lateral-lunge": { anim: "lateral-lunge" },
+  "research-lateral-lunge-isometric": { anim: "lateral-lunge-hold" },
+  "research-cossack-squat": { anim: "cossack-squat" },
+  "research-lateral-step-up": { anim: "lateral-step-up" },
+  "ext-banded-lateral-walk": { anim: "lateral-band-walk" },
+  "ext-dumbbell-lateral-raise": { anim: "lateral-raise" },
+  "research-band-pull-apart": { anim: "band-pull-apart" },
+  "research-wall-slide": { anim: "wall-slide" },
+  "research-side-to-side-leg-swing": { anim: "side-leg-swing" },
+  "research-standing-cable-hip-adduction": { anim: "cable-adduction" },
+  "research-lateral-squat-weight-shift": { anim: "lateral-weight-shift" },
+  "research-lateral-line-hops": { anim: "lateral-line-hops" },
+  "research-lateral-low-hurdle-hops": { anim: "lateral-hurdle-hops" },
+  "research-lateral-pogo-jump": { anim: "lateral-pogo" },
+  "research-lateral-bound-to-stick": { anim: "lateral-bound-stick" },
   "research-forward-backward-leg-swing": { anim: "leg-swing-fb" },
   "research-walking-knee-hug": { anim: "knee-hug-walk" },
 };

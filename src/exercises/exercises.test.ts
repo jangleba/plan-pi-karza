@@ -155,3 +155,34 @@ describe("demonstracje ćwiczeń z puli silnika", () => {
     for (const [k, a] of Object.entries(ANIMS_EXTRA)) for (const f of (a as Anim).frames) expect(flex(f[0]), k).toBeLessThanOrEqual(180);
   });
 });
+
+describe("widok z przodu (płaszczyzna czołowa)", () => {
+  it("poza: długości członów zachowane, nic pod podłożem, kończyny w zasięgu, kolana na zewnątrz", async () => {
+    const { ANIMS_FRONT } = await import("./anims3");
+    const { solveFront, frontLoopLength, frontPoseAt, viewForFront, FLEN } = await import("./front");
+    for (const [k, a] of Object.entries(ANIMS_FRONT)) {
+      expect(frontLoopLength(a as never), k).toBeGreaterThan(0.5);
+      for (const f of a.frames) {
+        const p = f[0]; const j = solveFront(p);
+        expect(d(j.hipL, j.kneeL), k).toBeCloseTo(FLEN.thigh, 3);
+        expect(d(j.kneeL, j.ankleL), k).toBeCloseTo(FLEN.shank, 3);
+        for (const pt of [j.kneeL, j.kneeR, j.ankleL, j.ankleR, j.hip, j.head, j.wristL, j.wristR]) expect(pt[1], `${k} pod podłożem`).toBeGreaterThan(-3);
+        expect(d([p.hip[0] - 7, p.hip[1]], p.ankL), `${k} noga L`).toBeLessThanOrEqual(FLEN.thigh + FLEN.shank + 1.5);
+        expect(d([p.hip[0] + 7, p.hip[1]], p.ankR), `${k} noga R`).toBeLessThanOrEqual(FLEN.thigh + FLEN.shank + 1.5);
+      }
+      const v = viewForFront(a as never);
+      expect(v.box[2] / v.box[3], k).toBeCloseTo(4 / 3, 5);
+      const mid = frontPoseAt(a as never, 0.3);
+      expect(Number.isFinite(mid.pose.hip[0]), k).toBe(true);
+    }
+  });
+  it("wypad boczny: noga robocza zgięta, kolano na zewnątrz; głębokość i szerokość kroku realne", async () => {
+    const { ANIMS_FRONT } = await import("./anims3");
+    const { solveFront } = await import("./front");
+    const bot = solveFront(ANIMS_FRONT["lateral-lunge"].frames[1]![0]);
+    expect(bot.kneeR[0]).toBeGreaterThan(bot.hipR[0]); // kolano pracującej nogi na zewnątrz
+    expect(bot.ankleR[0] - bot.ankleL[0]).toBeGreaterThan(45);
+    expect(d(bot.hipR, bot.ankleR)).toBeLessThan(40); // wyraźne zgięcie
+    expect(d(bot.hipL, bot.ankleL)).toBeGreaterThan(40); // noga zapierająca prawie prosta
+  });
+});
