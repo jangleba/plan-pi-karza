@@ -1,15 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Anim } from "./anims";
-import { ALL_ANIMS } from "./media";
 import { shapesFor, viewFor } from "./draw";
+import { frontLoopLength, frontPoseAt, shapesForFront, solveFront, viewForFront, type FrontAnim } from "./front";
+import { ALL_ANIMS, isFront } from "./media";
 import { jointsAt, loopLength } from "./player";
 
-/** Pętla animacji ćwiczenia: sylwetka z kresek, spokojny kolor, szanuje „ogranicz ruch”. */
+type Line = { k: "line"; a: [number, number]; b: [number, number]; w: number; role: "near" | "far" | "prop" };
+type Circ = { k: "circle"; c: [number, number]; r: number; role: "near" | "far" | "prop"; fill?: boolean };
+
+/** Pętla animacji ćwiczenia: sylwetka z kresek (z boku albo z przodu), spokojny kolor, szanuje „ogranicz ruch”. */
 export function ExerciseAnim({ anim: key }: { anim: string }) {
   const anim = ALL_ANIMS[key] ?? ALL_ANIMS.squat!;
-  const view = useMemo(() => viewFor(anim), [anim]);
+  const front = isFront(anim);
+  const view = useMemo(() => (front ? viewForFront(anim as FrontAnim) : viewFor(anim as Anim)), [anim, front]);
   const [t, setT] = useState(0);
   const raf = useRef(0);
+  const total = front ? frontLoopLength(anim as FrontAnim) : loopLength(anim as Anim);
 
   useEffect(() => {
     const reduce = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -26,8 +32,17 @@ export function ExerciseAnim({ anim: key }: { anim: string }) {
     return () => cancelAnimationFrame(raf.current);
   }, [anim]);
 
-  const { j, alpha } = jointsAt(anim, t % loopLength(anim));
-  const shapes = shapesFor(j, anim, view);
+  let shapes: Array<Line | Circ>;
+  let alpha: number;
+  if (front) {
+    const p = frontPoseAt(anim as FrontAnim, t % total);
+    alpha = p.alpha;
+    shapes = shapesForFront(solveFront(p.pose), anim as FrontAnim, view as ReturnType<typeof viewForFront>) as Array<Line | Circ>;
+  } else {
+    const r = jointsAt(anim as Anim, t % total);
+    alpha = r.alpha;
+    shapes = shapesFor(r.j, anim as Anim, view as ReturnType<typeof viewFor>) as Array<Line | Circ>;
+  }
   const col = (role: "near" | "far" | "prop") => (role === "prop" ? "var(--color-muted, #8a8f98)" : "var(--color-ink, #1d1d1f)");
   return (
     <svg viewBox={view.box.join(" ")} className="h-full w-full" role="img" aria-label="Animacja ćwiczenia" preserveAspectRatio="xMidYMid meet">

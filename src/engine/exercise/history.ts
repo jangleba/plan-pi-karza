@@ -3,6 +3,7 @@ import type { Choice, Completion, WeightLog } from "../progress";
 import type { Level } from "../types";
 import type { Equipment, Position } from "../profile";
 import { splitTokens } from "./qualify";
+import type { PerformedSet } from "./setlog";
 import { VARIANTS } from "./variants";
 import type { AthleteContext, Competence, CompetenceSource, LoadConvention, Pref, Rx, Unlock } from "./types";
 
@@ -14,7 +15,7 @@ export interface ExerciseEvent {
   variantVersion: number;
   date: string;
   planned: Rx | null;
-  performed?: { kg?: number; reps?: number; sets?: number };
+  performed?: { kg?: number; reps?: number; sets?: number; /** Opcjonalny zapis serii (powt., kg, RIR). */ setLog?: PerformedSet[] };
   loadConvention: LoadConvention;
   completion?: Completion;
   choice?: Choice;

@@ -92,3 +92,20 @@ it("karta ćwiczenia z puli silnika pokazuje animację roboczą, a bez rysunku k
   expect(document.body.querySelector("svg[aria-label='Animacja ćwiczenia']")).toBeNull();
   expect(document.body.textContent).toContain("Opis tekstowy");
 });
+
+it("po sesji można opcjonalnie zapisać serie (powt., RIR); bez tego zapis kg działa jak dotąd", async () => {
+  await render();
+  const kg = document.body.querySelector('input[inputmode="decimal"]') as HTMLInputElement;
+  expect(kg).toBeTruthy();
+  await act(async () => { Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!.call(kg, "40"); kg.dispatchEvent(new window.Event("input", { bubbles: true })); });
+  await click("Koniec sesji");
+  expect(document.body.textContent).toContain("Szczegóły serii (opcjonalnie)");
+  const rir0 = document.body.querySelector('[aria-label="Seria 1: zapas powtórzeń"] button') as HTMLButtonElement;
+  await act(async () => rir0.click());
+  expect(rir0.getAttribute("aria-pressed")).toBe("true");
+  await click("Wszystkie powtórzenia");
+  await click("Zapisz");
+  const ev = loadExerciseState().events.filter((e) => e.source === "plan");
+  expect(ev.length).toBeGreaterThan(0);
+  expect(ev.some((e) => e.performed?.setLog?.[0]?.rir === 0)).toBe(true);
+});

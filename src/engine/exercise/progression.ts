@@ -1,6 +1,7 @@
 import { suggestNext, stepFor, type Choice, type Completion, type Suggestion } from "../progress";
 import type { Strain } from "../adapt";
 import type { ExerciseState } from "./history";
+import { adjustForSets } from "./setlog";
 import { VARIANTS } from "./variants";
 
 export type Axis = "load" | "reps" | "hold_time" | "contacts" | "distance" | "entry_speed" | "none";
@@ -24,7 +25,8 @@ export function suggestProgression(state: ExerciseState, variantId: string, ctx:
   if (axis === "load") {
     if (last.loadConvention === "unknown" || !last.performed?.kg)
       return { axis, textPl: "Nie wiemy, jak zapisano ciężar (łącznie, na hantel, dodatkowo do masy ciała). Ustal to, zanim zaproponujemy zmianę – ciężar zostaje.", options: OPTIONS_STAY };
-    const kg = suggestNext(variantId, last.performed.kg, ctx.strain, ctx.deload, completion);
+    const raw = suggestNext(variantId, last.performed.kg, ctx.strain, ctx.deload, completion);
+    const kg = raw && last.performed.setLog ? adjustForSets(raw, last.performed.setLog, { plannedReps: last.planned && last.planned.type === "strength" ? last.planned.reps : 1, lastSetToFailure: last.planned?.type === "strength" && last.planned.lastSetToFailure }) : raw;
     return { axis, textPl: kg?.text ?? "Ciężar bez zmian.", options: kg?.options ?? OPTIONS_STAY, ...(kg ? { kg } : {}) };
   }
   if (completion !== "all") return { axis, textPl: "Nie potwierdzono pełnego wykonania – dawka bez zmian.", options: OPTIONS_STAY };

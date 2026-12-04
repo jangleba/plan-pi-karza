@@ -17,15 +17,15 @@ import { Group, ListRow } from "./ui";
 import { CueTrainer } from "./CueTrainer";
 import { GearPicker } from "./GearPicker";
 import { ExerciseChangeSheet, type ChangeMode } from "./ExerciseChangeSheet";
-import { EXERCISES, VARIANTS, RECOVERY, RECOVERY_LIGHT, applyChoice, bodyweightTemplate, drillsFor, DRILL_GROUPS, adaptPlanned, addEvents, runPlan, withWarmup, MATCH_ACTIVATION, allItems as allPlanItems, isLoaded, displayName, sessionName, SESSION_KIND_EN, pickStrengthTemplate, weekLevel, weekLoadTotal, weekStartOf, loadHistory, applyUnlocks, selfConfirmable, applyExerciseChange, buildContext, consumeSkips, declare, ensureMigrated, formatRx, generateSession, loadExerciseState, loadPlanOps, previewExerciseChange, recordExerciseOutcome, replayOps, saveExerciseState, savePlanOps, setCompetences, splitTokens, toBlocks, restSuggested, estimate1RM, firstNumber, loadLog, saveLog, strainOf, suggestNext, masTestSession, mesoPhase, runSession, templateFor } from "./engine";
+import { EXERCISES, VARIANTS, RECOVERY, RECOVERY_LIGHT, applyChoice, bodyweightTemplate, drillsFor, DRILL_GROUPS, adaptPlanned, addEvents, adjustForSets, cleanSets, estimate1RMFromSets, runPlan, withWarmup, MATCH_ACTIVATION, allItems as allPlanItems, isLoaded, displayName, sessionName, SESSION_KIND_EN, pickStrengthTemplate, weekLevel, weekLoadTotal, weekStartOf, loadHistory, applyUnlocks, selfConfirmable, applyExerciseChange, buildContext, consumeSkips, declare, ensureMigrated, formatRx, generateSession, loadExerciseState, loadPlanOps, previewExerciseChange, recordExerciseOutcome, replayOps, saveExerciseState, savePlanOps, setCompetences, splitTokens, toBlocks, restSuggested, estimate1RM, firstNumber, loadLog, saveLog, strainOf, suggestNext, masTestSession, mesoPhase, runSession, templateFor } from "./engine";
 import type { Equipment, Operation, StoredOp, Unlock, ExerciseState } from "./engine";
-import type { Season, SeasonGoal } from "./engine";
+import type { Season, SeasonGoal, PerformedSet } from "./engine";
 import type { CheckIn, Drill, DrillGroup, Choice, Completion, DayPlan, HistoryEvent, Level, Mas, Position, Suggestion } from "./engine";
 
 /** Spokojne ruchy na dzień regeneracji (opcjonalne, kolejność stała). */
 const RECOVERY_MOBILITY = ["research-90-90-hip-switch", "research-side-lying-open-book", "research-adductor-rock-back", "research-quadruped-thoracic-rotation"];
 
-interface ConfirmRow { exerciseId: string; kg: number; planned: string; plannedReps: number }
+interface ConfirmRow { exerciseId: string; kg: number; planned: string; plannedReps: number; sets: number }
 
 const KIND_TITLE: Record<string, string> = {
   strength: "Siła", run: "Bieganie", sprint: "Sprint",
@@ -43,6 +43,8 @@ export function SessionSheet({
   // krok pośredni: zawodnik sam potwierdza, jak poszło (samo „koniec sesji” i wpisane kg nie są potwierdzeniem wykonania)
   const [confirm, setConfirm] = useState<ConfirmRow[] | null>(null);
   const [report, setReport] = useState<Record<string, Completion>>({});
+  // opcjonalny zapis serii (powt., kg, RIR) – szybki zapis ciężaru działa bez niego
+  const [setLogs, setSetLogs] = useState<Record<string, PerformedSet[]>>({});
   // bardzo słaby dzień: proponujemy regenerację zamiast sesji indywidualnej (mecze i klub zostają bez zmian); decyduje zawodnik
   const [restChoice, setRestChoice] = useState<"ask" | "rest" | "train">("ask");
   const planned = day.session;
@@ -125,7 +127,7 @@ export function SessionSheet({
     adapted?.blocks.forEach((b) => b.items.forEach((i) => {
       const kg = Number((weights[i.id ?? ""] ?? "").replace(",", ".")); // klucz = stabilny identyfikator pozycji
       if (!(kg > 0) || !isLoaded(i.exerciseId)) return;
-      rows.push({ exerciseId: i.exerciseId, kg, planned: `${i.sets} × ${i.reps}`, plannedReps: firstNumber(i.reps) });
+      rows.push({ exerciseId: i.exerciseId, kg, planned: `${i.sets} × ${i.reps}`, plannedReps: firstNumber(i.reps), sets: i.sets });
     }));
     return rows;
   };
@@ -149,12 +151,17 @@ export function SessionSheet({
       const completion = report[r.exerciseId];
       next[r.exerciseId] = { kg: r.kg, reps: r.plannedReps, date: day.date, ...(completion ? { completion } : {}) };
       if (completion === "all") events.push({ date: day.date, type: "strength", key: r.exerciseId, value: Math.round(estimate1RM(r.kg, r.plannedReps) * 10) / 10 });
-      const sug = suggestNext(r.exerciseId, r.kg, strain, found.deload, completion);
+      const sets = cleanSets(setLogs[r.exerciseId]);
+      const rxPlanned = plan?.blocks.flatMap((b) => b.items).find((i) => i.variantId === r.exerciseId)?.rx;
+      const sug0 = suggestNext(r.exerciseId, r.kg, strain, found.deload, completion);
+      const sug = sug0 && sets.length ? adjustForSets(sug0, sets, { plannedReps: r.plannedReps, lastSetToFailure: rxPlanned?.type === "strength" && rxPlanned.lastSetToFailure }) : sug0;
       if (sug) out.push(sug);
+      const rmSets = estimate1RMFromSets(sets);
+      if (completion === "all" && rmSets) events.push({ date: day.date, type: "strength", key: `${r.exerciseId}:rir`, value: Math.round(rmSets * 10) / 10 });
       // historia wykonania osobno od planu: wariant, wersja, konwencja kg i zgłoszone wykonanie (bez zmyślania powtórzeń)
       const pv = VARIANTS[r.exerciseId];
       const planned = plan?.blocks.flatMap((b) => b.items).find((i) => i.variantId === r.exerciseId)?.rx ?? null;
-      ex = recordExerciseOutcome(ex, { sessionId: plan?.id ?? day.date, exerciseId: r.exerciseId, variantVersion: pv?.version ?? 1, date: day.date, planned, performed: { kg: r.kg }, loadConvention: pv?.loadConvention ?? "unknown", ...(completion ? { completion } : {}), source: "plan" });
+      ex = recordExerciseOutcome(ex, { sessionId: plan?.id ?? day.date, exerciseId: r.exerciseId, variantVersion: pv?.version ?? 1, date: day.date, planned, performed: { kg: r.kg, ...(sets.length ? { sets: sets.length, setLog: sets } : {}) }, loadConvention: pv?.loadConvention ?? "unknown", ...(completion ? { completion } : {}), source: "plan" });
     }
     // pominięcie „na następny raz” wykonało się w tej sesji – zużywamy je
     ex = consumeSkips(ex, (plan?.omitted ?? []).filter((o) => o.code === "skip_next").map((o) => o.plannedVariantId));
@@ -193,6 +200,28 @@ export function SessionSheet({
           <div key={r.exerciseId} className="mb-3 rounded-2xl bg-canvas p-3">
             <div className="text-sm font-medium">{displayName(r.exerciseId)}</div>
             <div className="text-xs text-muted">Plan: {r.planned} · wpisano: {r.kg} kg</div>
+            <details className="mt-2 rounded-xl bg-card px-3 py-2">
+              <summary className="cursor-pointer text-sm text-muted">Szczegóły serii (opcjonalnie)</summary>
+              <div className="mt-2 flex flex-col gap-2">
+                {Array.from({ length: r.sets }, (_, si) => {
+                  const cur = setLogs[r.exerciseId]?.[si] ?? {};
+                  const upd = (patch: PerformedSet) => { const arr = [...(setLogs[r.exerciseId] ?? Array.from({ length: r.sets }, () => ({} as PerformedSet)))]; arr[si] = { ...cur, ...patch }; setSetLogs({ ...setLogs, [r.exerciseId]: arr }); };
+                  return (
+                    <div key={si} className="flex items-center gap-2 text-sm">
+                      <span className="w-12 shrink-0 text-xs text-muted">Seria {si + 1}</span>
+                      <input inputMode="numeric" aria-label={`Seria ${si + 1}: powtórzenia`} placeholder="powt." value={cur.reps ?? ""} onChange={(e) => upd({ reps: Number(e.target.value) || undefined })} className="w-14 rounded-lg bg-canvas px-2 py-1.5 text-right outline-none" />
+                      <input inputMode="decimal" aria-label={`Seria ${si + 1}: kg`} placeholder={String(r.kg)} value={cur.kg ?? ""} onChange={(e) => upd({ kg: Number(e.target.value.replace(",", ".")) || undefined })} className="w-14 rounded-lg bg-canvas px-2 py-1.5 text-right outline-none" />
+                      <div className="flex gap-1" role="group" aria-label={`Seria ${si + 1}: zapas powtórzeń`}>
+                        {[0, 1, 2, 3].map((n) => (
+                          <button key={n} type="button" aria-pressed={cur.rir === n} onClick={() => upd({ rir: cur.rir === n ? undefined : n })} className={`h-8 w-8 rounded-lg text-xs ${cur.rir === n ? "bw-sel font-medium" : "bg-canvas"}`}>{n === 3 ? "3+" : n}</button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+                <p className="text-xs text-muted">RIR = ile powtórzeń jeszcze byś zrobił(-a): 0 to upadek.</p>
+              </div>
+            </details>
             <div className="mt-2 flex flex-col gap-1.5" role="radiogroup" aria-label={`Wykonanie: ${displayName(r.exerciseId)}`}>
               {OPTIONS.map(([c, t]) => (
                 <button key={c} role="radio" aria-checked={report[r.exerciseId] === c} onClick={() => setReport({ ...report, [r.exerciseId]: c })}

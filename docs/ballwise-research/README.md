@@ -24,3 +24,9 @@ Hipertrofia: 7–12 powt., 2–3 serie blisko upadku, ostatnia seria do upadku t
 Animacje dla 200 ćwiczeń spoza notatek trenera; przegląd trenera 200 kart i wszystkich zamienników wyprowadzonych; ocena trenera (`coach_assessed`)
 nie ma wejścia w aplikacji; 6 kandydatów bez przypisanego źródła (puste `sourceTags`); mobilność dynamiczna (20) czeka na wybór;
 stan silnika jest lokalny (bez synchronizacji z chmurą); sesje biegowe (MAS) nie korzystają jeszcze z nowych ćwiczeń wydolnościowych.
+
+## Animacje i zapis serii (aktualizacja)
+- **219 z 275 ćwiczeń ma rysunek**: 55 z notatek trenera oraz ok. 164 rysunki robocze (`reviewed = false`) z `exercises/anims2.ts` (widok z boku), `anims4.ts` (widok z boku, część 2) i `anims3.ts` (widok z przodu: `front.ts`). Przypisania są jawne w `exercises/media.ts`; istniejąca animacja jest użyta tylko dla identycznej mechaniki (`shared`).
+- **Bez rysunku (56)**, bo widok z boku lub z przodu ich nie pokazuje albo rysunek wyszedł źle: bieg po łuku, zmiany kierunku i ćwiczenia reaktywne (wymagają widoku z góry i partnera), rzuty rotacyjne, Copenhagen i przywodzenie leżąc, krążenia stawów, rotacje klatki piersiowej, kółko do brzucha (nasza sylwetka ma za krótkie ręce), rower i wioślarz, hill sprint, wypady z rotacją, squat-to-stand, reverse fly, wiosłowanie z oparciem klatki, uginanie na piłce, prone Y, bear crawl, klęk z rzutem, 45° back extension.
+- Kąty, tempo i zakresy rysunków wynikają z geometrii i testów (zasięg kończyn, brak wchodzenia pod podłoże, tempo faz), ale nie z pomiarów – wymagają przeglądu trenera.
+- **Zapis serii (opcjonalny)**: po sesji można wpisać powtórzenia, kg i RIR (0–3+) dla każdej serii; propozycja ciężaru uwzględnia upadek przed ostatnią serią i niepełne serie; maksimum szacujemy tylko z serii ze znanym zapasem.
