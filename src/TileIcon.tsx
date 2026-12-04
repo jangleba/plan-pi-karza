@@ -1,3 +1,4 @@
+import type { CSSProperties, ReactNode } from "react";
 import { PASTEL, type Pastel } from "./lib/pastel";
 
 export type TileIconKind = "extra" | "today" | "goal" | "english";
@@ -25,4 +26,29 @@ export function TileIcon({ kind }: { kind: TileIconKind }) {
 /** Nagłówek kafelka: ikona + podpis. */
 export function TileHead({ kind, children }: { kind: TileIconKind; children: string }) {
   return <div className="flex items-center gap-2"><TileIcon kind={kind} /><h2 className="truncate text-[13px] text-muted">{children}</h2></div>;
+}
+
+/**
+ * Minimalistyczny kafelek Startu: ikona w rogu, na dole jedna duża wartość i krótki podpis.
+ * Cały kafelek jest przyciskiem (żadnych drugich przycisków w środku), więc ekran jest spokojny.
+ */
+export function MiniTile({ kind, label, value, sub, onClick, disabled, style, progress, ariaLabel }: {
+  kind: TileIconKind; label: string; value: ReactNode; sub?: string; onClick?: () => void; disabled?: boolean; style?: CSSProperties; progress?: number; ariaLabel?: string;
+}) {
+  const t = TILE_TONE[kind];
+  return (
+    <button onClick={onClick} disabled={disabled || !onClick} style={style} aria-label={ariaLabel ?? label}
+      className="bw-rise flex min-h-[132px] flex-col justify-between rounded-[26px] bg-card p-4 text-left shadow-[0_1px_2px_rgba(20,30,50,0.05)] ring-1 ring-black/[0.04] active:scale-[0.98] disabled:active:scale-100">
+      <span className="flex h-9 w-9 items-center justify-center rounded-full" style={{ background: t.s }} aria-hidden="true">
+        <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke={t.i} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={PATHS[kind]} /></svg>
+      </span>
+      <span className="block">
+        <span className="block text-[12px] text-muted">{label}</span>
+        <span className="mt-0.5 line-clamp-2 block text-[20px] font-semibold leading-tight tracking-tight tabular-nums">{value}</span>
+        {progress !== undefined
+          ? <span className="mt-2 block h-1 rounded-full bg-hairline"><span className="block h-1 rounded-full transition-[width] duration-700" style={{ width: `${progress}%`, background: t.i }} /></span>
+          : <span className="mt-0.5 block h-4 truncate text-[12px] text-muted">{sub ?? ""}</span>}
+      </span>
+    </button>
+  );
 }
