@@ -30,3 +30,4 @@ export * from "./matchweek";
 export * from "./favorites";
 export * from "./extra";
 export * from "./exercise";
+export * from "./sprint-video";

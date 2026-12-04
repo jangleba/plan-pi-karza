@@ -6,6 +6,7 @@ import { LargeTitle, rise } from "./ui";
 import { LabIcon } from "./lab/LabIcon";
 import { useCountUp } from "./lab/useCountUp";
 import { LAB_INFO, deltaText, fmtValue, labCycle, plDate, statusText, summarizeTest, type TestSummary } from "./lab/labView";
+import { SprintMeasure } from "./SprintAnalyzer";
 import { VideoMeasure, type VideoResult } from "./VideoMeasure";
 import { JumpMeasure } from "./JumpMeasure";
 import { CameraCapture, type Recording } from "./CameraCapture";
@@ -191,7 +192,9 @@ function TestSheet({ test, s, events, onClose, onSaved }: { test: LabTest; s: Te
       </Sheet>
       {video && (test.key === "broad-jump"
         ? <JumpMeasure onResult={applyVideo} onClose={() => setVideo(false)} />
-        : <VideoMeasure mode={test.key} onResult={applyVideo} onClose={() => setVideo(false)} />)}
+        : test.key === "sprint"
+          ? <SprintMeasure onResult={applyVideo} onClose={() => setVideo(false)} />
+          : <VideoMeasure mode={test.key} onResult={applyVideo} onClose={() => setVideo(false)} />)}
       {camera && (
         <CameraCapture
           orientation={test.key === "cmj" ? "portrait" : "landscape"}
@@ -203,6 +206,8 @@ function TestSheet({ test, s, events, onClose, onSaved }: { test: LabTest; s: Te
       )}
       {recording && (test.key === "broad-jump"
         ? <JumpMeasure src={recording.url} srcFps={recording.fps} onResult={applyVideo} onClose={() => { URL.revokeObjectURL(recording.url); setRecording(null); }} />
+        : test.key === "sprint"
+        ? <SprintMeasure src={recording.url} srcFps={recording.fps} onResult={applyVideo} onClose={() => { URL.revokeObjectURL(recording.url); setRecording(null); }} />
         : <VideoMeasure mode={test.key} src={recording.url} srcFps={recording.fps} auto={test.key === "cmj"}
             onResult={applyVideo} onClose={() => { URL.revokeObjectURL(recording.url); setRecording(null); }} />)}
     </>
