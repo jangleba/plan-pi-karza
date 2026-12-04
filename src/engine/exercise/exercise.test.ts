@@ -565,8 +565,16 @@ describe("scalanie stanu silnika z chmurą", () => {
 
 describe("domyślnie nic nie jest pomijane z powodu umiejętności ani nadzoru", () => {
   const free = (o: Partial<AthleteContext> = {}) => ctx0({ strict: false, ...o });
-  it("początkujący 16-latek dostaje pełną sesję; ćwiczenia z nadzorem i bez potwierdzenia mają dopiski, nic nie odpada", () => {
+  it("początkujący nieletni dostaje pełną sesję, ale bez najbardziej ryzykownych ruchów (lżejszy wariant w ich miejsce)", () => {
     const s = generateSession(free(), intensity, { date: "d", deload: false });
+    expect(allItems(s)).toHaveLength(intensity.blocks.reduce((a, b) => a + b.items.length, 0));
+    const ids = allItems(s).map((i) => i.variantId);
+    for (const id of ["depth-jump-hurdle", "hang-power-clean", "nordic-assisted"]) expect(ids).not.toContain(id);
+    // po wykonaniu ćwiczenia (familiarVariants) wraca do puli
+    expect(qualify(VARIANTS["hang-power-clean"]!, free({ familiarVariants: ["hang-power-clean"] })).ok).toBe(true);
+  });
+  it("początkujący dorosły dostaje pełną sesję; ćwiczenia z nadzorem i bez potwierdzenia mają dopiski, nic nie odpada", () => {
+    const s = generateSession(free({ age: 19 }), intensity, { date: "d", deload: false });
     const total = intensity.blocks.reduce((a, b) => a + b.items.length, 0);
     expect(allItems(s)).toHaveLength(total);
     expect(s.omitted).toEqual([]);

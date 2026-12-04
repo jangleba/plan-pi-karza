@@ -1,3 +1,4 @@
+import { Overlay } from "./Overlay";
 import { useEffect, useRef, useState } from "react";
 
 /**
@@ -96,29 +97,31 @@ export function CameraCapture({ orientation, autoStopS, guide, onDone, onClose }
   };
 
   return (
-    <div className="bw-sheet fixed inset-0 z-40 flex flex-col bg-black text-white">
-      <video ref={video} playsInline muted className="absolute inset-0 h-full w-full object-cover" />
-      <div className="relative z-10 flex items-center justify-between p-4">
-        <span className="rounded-full bg-black/40 px-3 py-1 text-xs">{fps ? `${fps} kl./s` : "…"}</span>
-        <button onClick={() => { stop(); onClose(); }} className="rounded-full bg-black/40 px-3 py-1 text-sm">Zamknij</button>
+    <Overlay>
+      <div className="bw-sheet fixed inset-0 z-50 flex flex-col bg-black text-white">
+        <video ref={video} playsInline muted className="absolute inset-0 h-full w-full object-cover" />
+        <div className="relative z-10 flex items-center justify-between p-4">
+          <span className="rounded-full bg-black/40 px-3 py-1 text-xs">{fps ? `${fps} kl./s` : "…"}</span>
+          <button onClick={() => { stop(); onClose(); }} className="rounded-full bg-black/40 px-3 py-1 text-sm">Zamknij</button>
+        </div>
+        <div className="relative z-10 flex flex-1 items-center justify-center">
+          {error ? <p className="mx-6 rounded-2xl bg-black/60 p-4 text-center text-sm">{error}</p>
+            : !okOrientation ? <p className="mx-6 rounded-2xl bg-black/60 p-4 text-center text-base">Obróć telefon {orientation === "landscape" ? "poziomo" : "pionowo"}. Przycisk startu pojawi się po obrocie.</p>
+            : count !== null ? <span className="text-8xl font-semibold tabular-nums drop-shadow">{count}</span>
+            : recording ? <span className="flex items-center gap-2 rounded-full bg-black/50 px-4 py-2 text-sm"><span className="h-2.5 w-2.5 animate-pulse rounded-full bg-red-500" />Nagrywanie</span>
+            : null}
+        </div>
+        {guide && okOrientation && !error && !recording && count === null && <p className="relative z-10 mx-6 mb-2 rounded-2xl bg-black/55 p-3 text-center text-xs">{guide}</p>}
+        <div className="relative z-10 p-6 pb-10">
+          {!recording && count === null && (
+            <button disabled={!okOrientation || !!error} onClick={start} className="w-full rounded-2xl bw-grad py-4 text-base font-medium disabled:opacity-40">
+              Start (odliczanie 5 s)
+            </button>
+          )}
+          {recording && <button onClick={stop} className="w-full rounded-2xl bg-white py-4 text-base font-medium text-black">Zakończ</button>}
+          {fps > 0 && fps < 100 && <p className="mt-3 text-center text-xs text-white/70">Przeglądarka nagrywa {fps} kl./s – wynik będzie mniej dokładny niż przy 240 kl./s w wersji iOS.</p>}
+        </div>
       </div>
-      <div className="relative z-10 flex flex-1 items-center justify-center">
-        {error ? <p className="mx-6 rounded-2xl bg-black/60 p-4 text-center text-sm">{error}</p>
-          : !okOrientation ? <p className="mx-6 rounded-2xl bg-black/60 p-4 text-center text-base">Obróć telefon {orientation === "landscape" ? "poziomo" : "pionowo"}. Przycisk startu pojawi się po obrocie.</p>
-          : count !== null ? <span className="text-8xl font-semibold tabular-nums drop-shadow">{count}</span>
-          : recording ? <span className="flex items-center gap-2 rounded-full bg-black/50 px-4 py-2 text-sm"><span className="h-2.5 w-2.5 animate-pulse rounded-full bg-red-500" />Nagrywanie</span>
-          : null}
-      </div>
-      {guide && okOrientation && !error && !recording && count === null && <p className="relative z-10 mx-6 mb-2 rounded-2xl bg-black/55 p-3 text-center text-xs">{guide}</p>}
-      <div className="relative z-10 p-6 pb-10">
-        {!recording && count === null && (
-          <button disabled={!okOrientation || !!error} onClick={start} className="w-full rounded-2xl bw-grad py-4 text-base font-medium disabled:opacity-40">
-            Start (odliczanie 5 s)
-          </button>
-        )}
-        {recording && <button onClick={stop} className="w-full rounded-2xl bg-white py-4 text-base font-medium text-black">Zakończ</button>}
-        {fps > 0 && fps < 100 && <p className="mt-3 text-center text-xs text-white/70">Przeglądarka nagrywa {fps} kl./s – wynik będzie mniej dokładny niż przy 240 kl./s w wersji iOS.</p>}
-      </div>
-    </div>
+    </Overlay>
   );
 }

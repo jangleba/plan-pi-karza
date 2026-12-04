@@ -21,12 +21,12 @@ beforeEach(() => { window.localStorage.clear(); host = document.createElement("d
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); });
 const buttons = () => [...document.body.querySelectorAll("button")];
 const click = async (text: string) => { const b = buttons().find((x) => x.textContent?.includes(text)); expect(b, text).toBeTruthy(); await act(async () => b!.click()); };
-const render = () => act(async () => root.render(createElement(SessionSheet, { day, checkIn, checkedIn: true, weekInCycle: 3, level: "beginner", position: "pomocnik", hasGym: true, equipment: ["gym", "bodyweight"], age: 16, onClose: () => {} })));
+const render = () => act(async () => root.render(createElement(SessionSheet, { day, checkIn, checkedIn: true, weekInCycle: 3, level: "beginner", position: "pomocnik", hasGym: true, equipment: ["gym", "bodyweight"], age: 19, onClose: () => {} })));
 
 it("sesja siłowa jest pełna: nic nie odpada z powodu umiejętności ani nadzoru, są tylko dopiski; potwierdzenie przy ćwiczeniu zapisuje stan", async () => {
   await render();
   const text = () => document.body.textContent ?? "";
-  expect(text()).toContain("Hang Power Clean"); // pełna sesja trenera, także dla 16-latka
+  expect(text()).toContain("Hang Power Clean"); // pełna sesja trenera (dorosły)
   expect(text()).toContain("naucz się pod okiem trenera");
   expect(text()).toContain("do potwierdzenia");
   expect(text()).not.toContain("Pominięte");

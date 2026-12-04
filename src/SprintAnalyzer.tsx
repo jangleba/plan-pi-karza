@@ -1,3 +1,4 @@
+import { Overlay } from "./Overlay";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { analyzeSprint, BONES, estimateFps, frameMs, snapFps, localISO, type SprintAnalysis, type SkelFrame } from "./engine";
 import { VideoMeasure, type VideoResult } from "./VideoMeasure";
@@ -145,107 +146,109 @@ export function SprintAnalyzer({ src, srcFps, onResult, onClose, onManual }: {
   const stepsShown = useMemo(() => (a ? a.steps.slice(0, 40) : []), [a]);
 
   return (
-    <div className="bw-sheet fixed inset-0 z-30 flex flex-col overflow-y-auto bg-card p-4 pb-8">
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Analiza sprintu</h2>
-        <button onClick={onClose} className="text-sm text-muted">Zamknij</button>
-      </div>
-      <div className="relative">
-        <video ref={ref} src={src} playsInline muted onTimeUpdate={sync} onLoadedMetadata={() => seekFrame(0)} className="w-full rounded-2xl bg-black" />
-        <canvas ref={canvas} onClick={tapVideo} className="absolute inset-0 h-full w-full rounded-2xl" style={{ touchAction: "manipulation" }} aria-label="Nakładka z szkieletem i bramkami" />
-      </div>
+    <Overlay>
+      <div className="bw-sheet fixed inset-0 z-50 flex flex-col overflow-y-auto bg-card p-4 pb-8">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-lg font-semibold">Analiza sprintu</h2>
+          <button onClick={onClose} className="text-sm text-muted">Zamknij</button>
+        </div>
+        <div className="relative">
+          <video ref={ref} src={src} playsInline muted onTimeUpdate={sync} onLoadedMetadata={() => seekFrame(0)} className="w-full rounded-2xl bg-black" />
+          <canvas ref={canvas} onClick={tapVideo} className="absolute inset-0 h-full w-full rounded-2xl" style={{ touchAction: "manipulation" }} aria-label="Nakładka z szkieletem i bramkami" />
+        </div>
 
-      {stage === "setup" && (
-        <>
-          <div className="mt-3 flex items-center gap-2 text-sm">
-            <span className="text-muted">Klatki/s</span>
-            {FPS_OPTIONS.map((f) => <button key={f} onClick={() => setFps(f)} className={`rounded-lg px-2.5 py-1 ${fps === f ? "bw-sel" : "bg-canvas"}`}>{f}</button>)}
-            <button onClick={detectFps} className="ml-auto text-xs text-muted underline">Wykryj</button>
-          </div>
-          <p className="mt-1 text-xs text-muted">Klatka {frame} · jedna klatka ≈ {frameMs(fps).toFixed(1)} ms{note ? ` · ${note}` : ""}</p>
-          <div className="mt-2 flex gap-2">
-            <button className={btn} onClick={() => seekFrame(frame - 10)}>−10</button>
-            <button className={btn} onClick={() => seekFrame(frame - 1)}>−1</button>
-            <button className={btn} onClick={() => seekFrame(frame + 1)}>+1</button>
-            <button className={btn} onClick={() => seekFrame(frame + 10)}>+10</button>
-          </div>
-          <div className="mt-3 rounded-2xl bg-canvas p-3 text-sm">
-            <div className="font-medium">1. Start</div>
-            <p className="text-xs text-muted">Przewiń do pierwszego ruchu biegacza i zaznacz klatkę.</p>
-            <button onClick={() => setStartFrame(frame)} className="mt-2 rounded-xl bw-grad px-3 py-2 text-sm font-medium">{startFrame === null ? "Zaznacz start" : `Start: klatka ${startFrame} (zmień)`}</button>
-          </div>
-          <div className="mt-3 rounded-2xl bg-canvas p-3 text-sm">
-            <div className="font-medium">2. Linie stożków</div>
-            <p className="text-xs text-muted">Wybierz odległość i dotknij filmu dokładnie na linii stożka w torze biegacza. Zacznij od 0 m (linia startu), potem 10, 20, 30 m.</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {GATE_CHOICES.map((m) => (
-                <button key={m} onClick={() => setActive(m)} className={`rounded-lg px-3 py-1.5 text-sm ${active === m ? "bw-sel font-medium" : "bg-card"}`}>
-                  {m} m{gates[m] !== undefined ? " ✓" : ""}
-                </button>
-              ))}
+        {stage === "setup" && (
+          <>
+            <div className="mt-3 flex items-center gap-2 text-sm">
+              <span className="text-muted">Klatki/s</span>
+              {FPS_OPTIONS.map((f) => <button key={f} onClick={() => setFps(f)} className={`rounded-lg px-2.5 py-1 ${fps === f ? "bw-sel" : "bg-canvas"}`}>{f}</button>)}
+              <button onClick={detectFps} className="ml-auto text-xs text-muted underline">Wykryj</button>
             </div>
-            {gates[active] !== undefined && <button onClick={() => setGates({ ...gates, [active]: undefined })} className="mt-2 text-xs text-muted underline">Usuń linię {active} m</button>}
-          </div>
-          <button disabled={!ready} onClick={run} className={`mt-4 w-full rounded-2xl py-4 text-base font-medium ${ready ? "bw-grad" : "bg-hairline text-muted"}`}>Analizuj sprint</button>
-          {onManual && <button onClick={onManual} className="mt-2 w-full py-2 text-sm text-muted">Zaznacz klatki ręcznie</button>}
-          <p className="mt-3 text-[11px] leading-snug text-muted">Kamera nieruchomo, prostopadle do toru, cała sylwetka w kadrze. Wynik to oszacowanie z nagrania, a nie pomiar fotokomórkami.</p>
-        </>
-      )}
-
-      {stage === "analyzing" && (
-        <div className="mt-8 flex flex-col items-center">
-          <div className="mb-3 h-1.5 w-48 overflow-hidden rounded-full bg-hairline"><div className="h-full bg-accent transition-all" style={{ width: `${Math.round(progress * 100)}%` }} /></div>
-          <p className="text-sm text-muted">Śledzę sylwetkę w klatkach… Film zostaje w telefonie.</p>
-        </div>
-      )}
-
-      {stage === "failed" && (
-        <div className="mt-6 text-center">
-          <p className="text-sm text-muted">{note || "Nie udało się przeanalizować nagrania."}</p>
-          <button onClick={() => setStage("setup")} className="mt-3 rounded-xl bg-canvas px-4 py-2 text-sm">Wróć</button>
-          {onManual && <button onClick={onManual} className="mt-3 ml-2 rounded-xl bg-canvas px-4 py-2 text-sm">Zaznacz klatki ręcznie</button>}
-        </div>
-      )}
-
-      {stage === "result" && a && data && (
-        <>
-          <div className="mt-3 flex items-center gap-2">
-            <button onClick={() => setPlaying(!playing)} className="rounded-xl bw-grad px-4 py-2 text-sm font-medium">{playing ? "Pauza" : "Odtwórz wolno"}</button>
-            <button onClick={() => { setPlaying(false); seekFrame(frame - 1); }} className={btn}>−1</button>
-            <button onClick={() => { setPlaying(false); seekFrame(frame + 1); }} className={btn}>+1</button>
-            <label className="ml-auto flex items-center gap-1 text-xs text-muted"><input type="checkbox" checked={showSkeleton} onChange={(e) => setShowSkeleton(e.target.checked)} />szkielet</label>
-          </div>
-          <span className="mt-3 inline-block rounded-full bg-canvas px-3 py-1 text-xs font-medium">Oszacowanie z nagrania, nie walidowany pomiar</span>
-          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-            {a.splits.map((s) => <div key={s.m} className="rounded-2xl border border-hairline p-2"><div className="text-[11px] text-muted">{s.m} m</div><div className="text-[18px] font-semibold tabular-nums">{fmt(s.t)} s</div></div>)}
-            <div className="rounded-2xl border border-hairline p-2"><div className="text-[11px] text-muted">Prędkość szczytowa</div><div className="text-[18px] font-semibold tabular-nums">{fmt(a.vMax?.speed ?? null, 1)} m/s</div><div className="text-[10px] text-muted">{a.vMax ? `${(a.vMax.speed * 3.6).toFixed(1).replace(".", ",")} km/h` : ""}</div></div>
-            <div className="rounded-2xl border border-hairline p-2"><div className="text-[11px] text-muted">Kontakt (śr.)</div><div className="text-[18px] font-semibold tabular-nums">{a.summary.gctMs ? Math.round(a.summary.gctMs) : "–"} ms</div></div>
-            <div className="rounded-2xl border border-hairline p-2"><div className="text-[11px] text-muted">Lot (śr.)</div><div className="text-[18px] font-semibold tabular-nums">{a.summary.flightMs ? Math.round(a.summary.flightMs) : "–"} ms</div></div>
-            <div className="rounded-2xl border border-hairline p-2"><div className="text-[11px] text-muted">Długość kroku</div><div className="text-[18px] font-semibold tabular-nums">{fmt(a.summary.stepLengthM)} m</div></div>
-            <div className="rounded-2xl border border-hairline p-2"><div className="text-[11px] text-muted">Kroki / s</div><div className="text-[18px] font-semibold tabular-nums">{fmt(a.summary.stepsPerS, 1)}</div></div>
-          </div>
-          {a.segments.length > 0 && (
+            <p className="mt-1 text-xs text-muted">Klatka {frame} · jedna klatka ≈ {frameMs(fps).toFixed(1)} ms{note ? ` · ${note}` : ""}</p>
+            <div className="mt-2 flex gap-2">
+              <button className={btn} onClick={() => seekFrame(frame - 10)}>−10</button>
+              <button className={btn} onClick={() => seekFrame(frame - 1)}>−1</button>
+              <button className={btn} onClick={() => seekFrame(frame + 1)}>+1</button>
+              <button className={btn} onClick={() => seekFrame(frame + 10)}>+10</button>
+            </div>
             <div className="mt-3 rounded-2xl bg-canvas p-3 text-sm">
-              <div className="mb-1 text-xs text-muted">Prędkość na odcinkach</div>
-              {a.segments.map((s) => <div key={s.from} className="flex justify-between tabular-nums"><span>{s.from}–{s.to} m</span><span className="font-medium">{fmt(s.speed, 1)} m/s</span></div>)}
+              <div className="font-medium">1. Start</div>
+              <p className="text-xs text-muted">Przewiń do pierwszego ruchu biegacza i zaznacz klatkę.</p>
+              <button onClick={() => setStartFrame(frame)} className="mt-2 rounded-xl bw-grad px-3 py-2 text-sm font-medium">{startFrame === null ? "Zaznacz start" : `Start: klatka ${startFrame} (zmień)`}</button>
             </div>
-          )}
-          {stepsShown.length > 0 && (
-            <details className="mt-3 rounded-2xl bg-canvas p-3 text-sm">
-              <summary className="cursor-pointer text-xs text-muted">Kroki ({a.steps.length})</summary>
-              <div className="mt-2 grid grid-cols-5 gap-1 text-[11px] text-muted"><span>#</span><span>Stopa</span><span>Kontakt</span><span>Lot</span><span>Krok</span></div>
-              {stepsShown.map((s, i) => <div key={i} className="grid grid-cols-5 gap-1 text-xs tabular-nums"><span>{i + 1}</span><span>{s.foot}</span><span>{s.gctMs} ms</span><span>{s.flightMs ?? "–"}</span><span>{s.lengthM !== null ? fmt(s.lengthM) : "–"}</span></div>)}
-            </details>
-          )}
-          {a.quality.warnings.map((w) => <p key={w} className="mt-2 text-xs text-muted">{w}</p>)}
-          <p className="mt-2 text-[11px] leading-snug text-muted">Dokładność: ok. ±{Math.round(a.quality.frameMs)} ms na klatkę ({a.quality.fps} kl./s); sylwetka widoczna w {Math.round(a.quality.coverage * 100)}% klatek. Skala wynika z Twoich linii stożków; błąd ustawienia kamery przenosi się na prędkość i długość kroku.</p>
-          <div className="mt-4 flex flex-col gap-2">
-            <button onClick={approve} className="w-full rounded-2xl bw-grad py-4 text-base font-medium">Zapisz wynik</button>
-            <button onClick={() => { setStage("setup"); setData(null); setPlaying(false); }} className="w-full rounded-2xl border border-hairline bg-canvas py-3.5 text-sm">Popraw start i linie</button>
+            <div className="mt-3 rounded-2xl bg-canvas p-3 text-sm">
+              <div className="font-medium">2. Linie stożków</div>
+              <p className="text-xs text-muted">Wybierz odległość i dotknij filmu dokładnie na linii stożka w torze biegacza. Zacznij od 0 m (linia startu), potem 10, 20, 30 m.</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {GATE_CHOICES.map((m) => (
+                  <button key={m} onClick={() => setActive(m)} className={`rounded-lg px-3 py-1.5 text-sm ${active === m ? "bw-sel font-medium" : "bg-card"}`}>
+                    {m} m{gates[m] !== undefined ? " ✓" : ""}
+                  </button>
+                ))}
+              </div>
+              {gates[active] !== undefined && <button onClick={() => setGates({ ...gates, [active]: undefined })} className="mt-2 text-xs text-muted underline">Usuń linię {active} m</button>}
+            </div>
+            <button disabled={!ready} onClick={run} className={`mt-4 w-full rounded-2xl py-4 text-base font-medium ${ready ? "bw-grad" : "bg-hairline text-muted"}`}>Analizuj sprint</button>
+            {onManual && <button onClick={onManual} className="mt-2 w-full py-2 text-sm text-muted">Zaznacz klatki ręcznie</button>}
+            <p className="mt-3 text-[11px] leading-snug text-muted">Kamera nieruchomo, prostopadle do toru, cała sylwetka w kadrze. Wynik to oszacowanie z nagrania, a nie pomiar fotokomórkami.</p>
+          </>
+        )}
+
+        {stage === "analyzing" && (
+          <div className="mt-8 flex flex-col items-center">
+            <div className="mb-3 h-1.5 w-48 overflow-hidden rounded-full bg-hairline"><div className="h-full bg-accent transition-all" style={{ width: `${Math.round(progress * 100)}%` }} /></div>
+            <p className="text-sm text-muted">Śledzę sylwetkę w klatkach… Film zostaje w telefonie.</p>
           </div>
-        </>
-      )}
-    </div>
+        )}
+
+        {stage === "failed" && (
+          <div className="mt-6 text-center">
+            <p className="text-sm text-muted">{note || "Nie udało się przeanalizować nagrania."}</p>
+            <button onClick={() => setStage("setup")} className="mt-3 rounded-xl bg-canvas px-4 py-2 text-sm">Wróć</button>
+            {onManual && <button onClick={onManual} className="mt-3 ml-2 rounded-xl bg-canvas px-4 py-2 text-sm">Zaznacz klatki ręcznie</button>}
+          </div>
+        )}
+
+        {stage === "result" && a && data && (
+          <>
+            <div className="mt-3 flex items-center gap-2">
+              <button onClick={() => setPlaying(!playing)} className="rounded-xl bw-grad px-4 py-2 text-sm font-medium">{playing ? "Pauza" : "Odtwórz wolno"}</button>
+              <button onClick={() => { setPlaying(false); seekFrame(frame - 1); }} className={btn}>−1</button>
+              <button onClick={() => { setPlaying(false); seekFrame(frame + 1); }} className={btn}>+1</button>
+              <label className="ml-auto flex items-center gap-1 text-xs text-muted"><input type="checkbox" checked={showSkeleton} onChange={(e) => setShowSkeleton(e.target.checked)} />szkielet</label>
+            </div>
+            <span className="mt-3 inline-block rounded-full bg-canvas px-3 py-1 text-xs font-medium">Oszacowanie z nagrania, nie walidowany pomiar</span>
+            <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+              {a.splits.map((s) => <div key={s.m} className="rounded-2xl border border-hairline p-2"><div className="text-[11px] text-muted">{s.m} m</div><div className="text-[18px] font-semibold tabular-nums">{fmt(s.t)} s</div></div>)}
+              <div className="rounded-2xl border border-hairline p-2"><div className="text-[11px] text-muted">Prędkość szczytowa</div><div className="text-[18px] font-semibold tabular-nums">{fmt(a.vMax?.speed ?? null, 1)} m/s</div><div className="text-[10px] text-muted">{a.vMax ? `${(a.vMax.speed * 3.6).toFixed(1).replace(".", ",")} km/h` : ""}</div></div>
+              <div className="rounded-2xl border border-hairline p-2"><div className="text-[11px] text-muted">Kontakt (śr.)</div><div className="text-[18px] font-semibold tabular-nums">{a.summary.gctMs ? Math.round(a.summary.gctMs) : "–"} ms</div></div>
+              <div className="rounded-2xl border border-hairline p-2"><div className="text-[11px] text-muted">Lot (śr.)</div><div className="text-[18px] font-semibold tabular-nums">{a.summary.flightMs ? Math.round(a.summary.flightMs) : "–"} ms</div></div>
+              <div className="rounded-2xl border border-hairline p-2"><div className="text-[11px] text-muted">Długość kroku</div><div className="text-[18px] font-semibold tabular-nums">{fmt(a.summary.stepLengthM)} m</div></div>
+              <div className="rounded-2xl border border-hairline p-2"><div className="text-[11px] text-muted">Kroki / s</div><div className="text-[18px] font-semibold tabular-nums">{fmt(a.summary.stepsPerS, 1)}</div></div>
+            </div>
+            {a.segments.length > 0 && (
+              <div className="mt-3 rounded-2xl bg-canvas p-3 text-sm">
+                <div className="mb-1 text-xs text-muted">Prędkość na odcinkach</div>
+                {a.segments.map((s) => <div key={s.from} className="flex justify-between tabular-nums"><span>{s.from}–{s.to} m</span><span className="font-medium">{fmt(s.speed, 1)} m/s</span></div>)}
+              </div>
+            )}
+            {stepsShown.length > 0 && (
+              <details className="mt-3 rounded-2xl bg-canvas p-3 text-sm">
+                <summary className="cursor-pointer text-xs text-muted">Kroki ({a.steps.length})</summary>
+                <div className="mt-2 grid grid-cols-5 gap-1 text-[11px] text-muted"><span>#</span><span>Stopa</span><span>Kontakt</span><span>Lot</span><span>Krok</span></div>
+                {stepsShown.map((s, i) => <div key={i} className="grid grid-cols-5 gap-1 text-xs tabular-nums"><span>{i + 1}</span><span>{s.foot}</span><span>{s.gctMs} ms</span><span>{s.flightMs ?? "–"}</span><span>{s.lengthM !== null ? fmt(s.lengthM) : "–"}</span></div>)}
+              </details>
+            )}
+            {a.quality.warnings.map((w) => <p key={w} className="mt-2 text-xs text-muted">{w}</p>)}
+            <p className="mt-2 text-[11px] leading-snug text-muted">Dokładność: ok. ±{Math.round(a.quality.frameMs)} ms na klatkę ({a.quality.fps} kl./s); sylwetka widoczna w {Math.round(a.quality.coverage * 100)}% klatek. Skala wynika z Twoich linii stożków; błąd ustawienia kamery przenosi się na prędkość i długość kroku.</p>
+            <div className="mt-4 flex flex-col gap-2">
+              <button onClick={approve} className="w-full rounded-2xl bw-grad py-4 text-base font-medium">Zapisz wynik</button>
+              <button onClick={() => { setStage("setup"); setData(null); setPlaying(false); }} className="w-full rounded-2xl border border-hairline bg-canvas py-3.5 text-sm">Popraw start i linie</button>
+            </div>
+          </>
+        )}
+      </div>
+    </Overlay>
   );
 }
 
@@ -260,15 +263,17 @@ export function SprintMeasure({ src, srcFps, onResult, onClose }: {
   if (manual && url) return <VideoMeasure mode="sprint" src={url} srcFps={srcFps} onResult={onResult} onClose={onClose} />;
   if (!url) {
     return (
-      <div className="bw-sheet fixed inset-0 z-30 flex flex-col items-center justify-center bg-card p-6 text-center">
-        <h2 className="mb-2 text-lg font-semibold">Analiza sprintu</h2>
-        <p className="mb-4 text-sm text-muted">Wybierz nagranie z galerii. Film nie opuszcza telefonu.</p>
-        <label className="cursor-pointer rounded-2xl bw-grad px-6 py-4 text-base font-medium">
-          Wybierz film
-          <input type="file" accept="video/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) { const u = URL.createObjectURL(f); owned.current = u; setUrl(u); } }} />
-        </label>
-        <button onClick={onClose} className="mt-4 text-sm text-muted">Zamknij</button>
-      </div>
+      <Overlay>
+        <div className="bw-sheet fixed inset-0 z-50 flex flex-col items-center justify-center bg-card p-6 text-center">
+          <h2 className="mb-2 text-lg font-semibold">Analiza sprintu</h2>
+          <p className="mb-4 text-sm text-muted">Wybierz nagranie z galerii. Film nie opuszcza telefonu.</p>
+          <label className="cursor-pointer rounded-2xl bw-grad px-6 py-4 text-base font-medium">
+            Wybierz film
+            <input type="file" accept="video/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) { const u = URL.createObjectURL(f); owned.current = u; setUrl(u); } }} />
+          </label>
+          <button onClick={onClose} className="mt-4 text-sm text-muted">Zamknij</button>
+        </div>
+      </Overlay>
     );
   }
   return <SprintAnalyzer src={url} srcFps={srcFps} onResult={onResult} onClose={onClose} onManual={() => setManual(true)} />;
