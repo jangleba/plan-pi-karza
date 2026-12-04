@@ -102,3 +102,35 @@ export async function poseTrack(src: string, fps: number, onProgress: (p: number
   onProgress(1);
   return out;
 }
+
+/**
+ * Szkielet w każdej klatce zakresu [from, to) (numery klatek filmu). Punkty w pikselach filmu, tylko potrzebne do analizy sprintu.
+ * Zwraca też rozmiar filmu i czas trwania, żeby nakładka mogła się skalować.
+ */
+export async function skeletonTrack(
+  src: string, fps: number, range: { from: number; to: number }, onProgress: (p: number) => void,
+): Promise<{ frames: Array<{ pts: Record<number, [number, number, number]> } | null>; width: number; height: number; from: number }> {
+  const lm = await landmarker();
+  const v = document.createElement("video");
+  v.src = src; v.muted = true; v.playsInline = true; v.preload = "auto";
+  await new Promise<void>((res, rej) => { v.onloadedmetadata = () => res(); v.onerror = () => rej(new Error("Nie można odczytać filmu")); });
+  const W = v.videoWidth, H = v.videoHeight;
+  const total = Math.floor(v.duration * fps);
+  const from = Math.max(0, range.from), to = Math.min(total, range.to);
+  const IDS = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32];
+  const frames: Array<{ pts: Record<number, [number, number, number]> } | null> = [];
+  for (let i = from; i < to; i++) {
+    await seek(v, (i + 0.5) / fps);
+    lastTs += 1 + Math.round(1000 / fps);
+    const pts = lm.detectForVideo(v, lastTs).landmarks[0];
+    if (!pts) frames.push(null);
+    else {
+      const o: Record<number, [number, number, number]> = {};
+      for (const k of IDS) { const p = pts[k]; if (p) o[k] = [p.x * W, p.y * H, p.visibility ?? 1]; }
+      frames.push({ pts: o });
+    }
+    if ((i - from) % 4 === 0) onProgress((i - from) / Math.max(1, to - from));
+  }
+  onProgress(1);
+  return { frames, width: W, height: H, from };
+}

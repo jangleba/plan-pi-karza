@@ -16,6 +16,8 @@ import { StimuliTool } from "./tools/Stimuli";
 import { Group, ListRow } from "./ui";
 import { CueTrainer } from "./CueTrainer";
 import { GearPicker } from "./GearPicker";
+import { CameraCapture, type Recording } from "./CameraCapture";
+import { SprintMeasure } from "./SprintAnalyzer";
 import { ExerciseChangeSheet, type ChangeMode } from "./ExerciseChangeSheet";
 import { EXERCISES, VARIANTS, RECOVERY, RECOVERY_LIGHT, applyChoice, bodyweightTemplate, drillsFor, DRILL_GROUPS, adaptPlanned, addEvents, adjustForSets, cleanSets, estimate1RMFromSets, runPlan, withWarmup, MATCH_ACTIVATION, allItems as allPlanItems, isLoaded, displayName, sessionName, SESSION_KIND_EN, pickStrengthTemplate, weekLevel, weekLoadTotal, weekStartOf, loadHistory, applyUnlocks, selfConfirmable, applyExerciseChange, buildContext, consumeSkips, declare, ensureMigrated, formatRx, generateSession, loadExerciseState, loadPlanOps, previewExerciseChange, recordExerciseOutcome, replayOps, saveExerciseState, savePlanOps, setCompetences, splitTokens, toBlocks, restSuggested, estimate1RM, firstNumber, loadLog, saveLog, strainOf, suggestNext, masTestSession, mesoPhase, runSession, templateFor } from "./engine";
 import type { Equipment, Operation, StoredOp, Unlock, ExerciseState } from "./engine";
@@ -94,6 +96,10 @@ export function SessionSheet({
   const [ops, setOps] = useState<StoredOp[]>(() => (module ? loadPlanOps(day.date, module, planKey) : []));
   const [changeMode, setChangeMode] = useState<ChangeMode | null>(null);
   const [gearOpen, setGearOpen] = useState(false);
+  const [sprintCam, setSprintCam] = useState(false);
+  const [sprintRec, setSprintRec] = useState<Recording | null>(null);
+  const [sprintGallery, setSprintGallery] = useState(false);
+  const [sprintSaved, setSprintSaved] = useState(false);
   const checkKey = JSON.stringify(checkIn);
   const plan = useMemo(() => {
     if (!found) return null;
@@ -300,6 +306,17 @@ export function SessionSheet({
               <button type="button" onClick={() => setChangeMode({ kind: "add" })} className="rounded-xl bg-canvas py-2.5 text-sm">Dodaj ćwiczenie</button>
               {plan && plan.omitted.some((o) => o.code === "no_setup") && <button type="button" onClick={() => setChangeMode({ kind: "omitted" })} className="rounded-xl bg-canvas py-2.5 text-sm">Brak sprzętu: {plan.omitted.filter((o) => o.code === "no_setup").length}</button>}
             </div>
+            {module === "sprint" && (
+              <div className="mt-3 rounded-2xl border border-hairline bg-canvas p-3">
+                <p className="text-sm font-medium">Analiza sprintu z nagrania</p>
+                <p className="mt-0.5 text-xs text-muted">Splity, prędkość, kontakty stóp i szkielet. Kamera na statywie, film zostaje w telefonie.</p>
+                <div className="mt-2 flex gap-2">
+                  <button type="button" onClick={() => setSprintCam(true)} className="flex-1 rounded-xl bw-grad py-2.5 text-sm font-medium">Nagraj</button>
+                  <button type="button" onClick={() => setSprintGallery(true)} className="flex-1 rounded-xl bg-card py-2.5 text-sm">Z galerii</button>
+                </div>
+                {sprintSaved && <p className="mt-2 text-xs text-muted">Zapisano w Lab jako oszacowanie z nagrania.</p>}
+              </div>
+            )}
             <button type="button" onClick={() => setGearOpen(true)} className="mt-2 text-xs text-muted underline">Mój sprzęt (gumy, hantle i inne)</button>
           </>
         ) : run ? (
@@ -407,6 +424,16 @@ export function SessionSheet({
           </button>
         )}
     </Sheet>
+    {sprintCam && <CameraCapture orientation="landscape" guide="Telefon na statywie z boku toru, prostopadle do biegu. Cały tor ze stożkami i cała sylwetka w kadrze." onClose={() => setSprintCam(false)} onDone={(r) => { setSprintCam(false); setSprintRec(r); }} />}
+    {(sprintRec || sprintGallery) && (
+      <SprintMeasure src={sprintRec?.url} srcFps={sprintRec?.fps}
+        onResult={(r) => {
+          const keys = ["sprint-10", "sprint-20", "sprint-30"];
+          const evs = keys.flatMap((k, i) => { const v = r.splits?.[i]; return v !== undefined && Number.isFinite(v) ? [{ date: day.date, type: "lab" as const, key: k, value: Math.round(v * 1000) / 1000, method: "video_estimate" as const }] : []; });
+          if (evs.length) { addEvents(evs); setSprintSaved(true); }
+        }}
+        onClose={() => { if (sprintRec) URL.revokeObjectURL(sprintRec.url); setSprintRec(null); setSprintGallery(false); }} />
+    )}
     {gearOpen && (
       <Sheet title="Mój sprzęt" onClose={() => { setGearOpen(false); setExState(loadExerciseState()); }}>
         <p className="mb-3 text-sm text-muted">Zaznacz, co masz – dobierzemy ćwiczenia z gumami, hantlami i innym sprzętem. Niczego nie zakładamy za Ciebie.</p>
