@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { gradeAnswer, nextQuestion, summarizeQuiz, FIELD_H, FIELD_W, type QuizAnswer, type QuizQuestion, type QuizRound } from "../engine/sim";
+import { gradeAnswer, nextQuestion, summarizeQuiz, FIELD_H, FIELD_W, type OptionResult, type QuizAnswer, type QuizQuestion, type QuizRound, type World } from "../engine/sim";
 import { localISO } from "../engine";
 import { Overlay } from "../Overlay";
 import { addQuizRounds } from "./quiz-store";
@@ -10,8 +10,8 @@ const C = { us: "#2f6fb3", them: "#c8443f", gk: "#e0b23a", me: "#1d1d1f", ok: "#
 const GRADE_TEXT: Record<QuizAnswer["grade"], string> = { best: "Najlepsze zagranie", ok: "Bezpieczne, ale jest lepsze", bad: "Podanie przecięte", timeout: "Czas minął" };
 
 /** Plansza z góry w chwili decyzji: kadr dopasowany do zawodników, tory podań widać dopiero po odpowiedzi. */
-function Board({ q, answer, onPick, picked }: { q: QuizQuestion; answer: QuizAnswer | null; onPick: (id: string) => void; picked: string | null }) {
-  const agents = q.world.agents;
+export function Board({ world, rated, best, reveal, onPick, picked }: { world: World; rated: OptionResult[]; best: string; reveal: boolean; onPick: (id: string) => void; picked: string | null }) {
+  const agents = world.agents;
   const me = agents.find((a) => a.id === "P")!;
   const xs = agents.map((a) => a.pos.x), ys = agents.map((a) => a.pos.y);
   const x0 = Math.max(0, Math.min(...xs) - 6), x1 = Math.min(FIELD_W, Math.max(...xs) + 6);
@@ -21,16 +21,16 @@ function Board({ q, answer, onPick, picked }: { q: QuizQuestion; answer: QuizAns
     <svg viewBox={`${x0} ${y0} ${w} ${h}`} className="w-full shrink-0 rounded-2xl" style={{ background: "#3f9a5b" }} role="img" aria-label="Układ zawodników w chwili decyzji">
       <rect x={0.3} y={0.3} width={FIELD_W - 0.6} height={FIELD_H - 0.6} fill="none" stroke="#ffffff88" strokeWidth={0.4} />
       <line x1={FIELD_W / 2} y1={0} x2={FIELD_W / 2} y2={FIELD_H} stroke="#ffffff88" strokeWidth={0.4} />
-      {answer && q.rated.map((r) => {
+      {reveal && rated.map((r) => {
         const a = agents.find((x) => x.id === r.id)!;
         const col = r.kept ? C.ok : C.bad;
-        return <line key={r.id} x1={me.pos.x} y1={me.pos.y} x2={a.pos.x} y2={a.pos.y} stroke={col} strokeWidth={r.id === q.best ? 1.1 : 0.55} strokeDasharray={r.kept ? undefined : "1.6 1.2"} opacity={0.95} />;
+        return <line key={r.id} x1={me.pos.x} y1={me.pos.y} x2={a.pos.x} y2={a.pos.y} stroke={col} strokeWidth={r.id === best ? 1.1 : 0.55} strokeDasharray={r.kept ? undefined : "1.6 1.2"} opacity={0.95} />;
       })}
       {agents.map((a) => {
         const mate = a.team === "us" && a.id !== "P";
-        const tappable = mate && !answer;
+        const tappable = mate && !reveal;
         const fill = a.id === "P" ? C.me : a.role === "GK" ? C.gk : a.team === "us" ? C.us : C.them;
-        const isBest = answer && a.id === q.best;
+        const isBest = reveal && a.id === best;
         return (
           <g key={a.id} onClick={tappable ? () => onPick(a.id) : undefined} style={{ cursor: tappable ? "pointer" : "default" }}>
             {tappable && <circle cx={a.pos.x} cy={a.pos.y} r={4.2} fill="transparent" />}
@@ -41,7 +41,7 @@ function Board({ q, answer, onPick, picked }: { q: QuizQuestion; answer: QuizAns
           </g>
         );
       })}
-      <circle cx={q.world.ball.pos.x} cy={q.world.ball.pos.y} r={0.9} fill="#fff" stroke="#111" strokeWidth={0.25} />
+      <circle cx={world.ball.pos.x} cy={world.ball.pos.y} r={0.9} fill="#fff" stroke="#111" strokeWidth={0.25} />
     </svg>
   );
 }
@@ -99,7 +99,7 @@ export function Quiz({ position, onClose }: { position?: string; onClose: () => 
             </div>
             <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-hairline"><div className="h-full bg-accent" style={{ width: `${answer ? 100 : (left / TIME) * 100}%`, transition: "width 0.1s linear" }} /></div>
             <p className="mb-2 text-[17px] font-semibold leading-snug">{q.prompt}</p>
-            <Board q={q} answer={answer} onPick={(id) => resolve(id)} picked={picked} />
+            <Board world={q.world} rated={q.rated} best={q.best} reveal={!!answer} onPick={(id) => resolve(id)} picked={picked} />
             {!answer && <p className="mt-2 text-xs text-muted">Dotknij kolegi, do którego zagrasz. Czarny z piłką to Ty (rola: {q.role}).</p>}
             {answer && (
               <div className="bw-rise mt-3">
