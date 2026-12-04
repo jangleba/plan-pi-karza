@@ -119,8 +119,30 @@ function maker(rn: Rn, mirrored: boolean) {
   return { j, A };
 }
 
+/** Rola w wyjściu spod pressingu: bez pozycji losowa; z pozycją zawodnika dobrana do niej (obrońca: stoper lub boczny, skrzydłowy: skrzydłowy, reszta: pomocnik). */
+export function roleFor(position: string | undefined, roll: number): string {
+  switch (position) {
+    case "obronca": return roll < 0.55 ? "stoper" : "boczny";
+    case "skrzydlowy": return "skrzydłowy";
+    case "pomocnik": case "napastnik": return "pomocnik";
+    default: return roll < 0.4 ? "pomocnik" : roll < 0.62 ? "stoper" : roll < 0.82 ? "boczny" : "skrzydłowy";
+  }
+}
+
+/** Wagi rodzajów sytuacji zależne od pozycji zawodnika (brak pozycji = jak dotąd). */
+export function situationPool(position?: string): Situation[] {
+  switch (position) {
+    case "bramkarz": return ["keeper", "keeper", "keeper", "press"];
+    case "obronca": return ["press", "press", "keeper", "counter"];
+    case "skrzydlowy": return ["two_one", "two_one", "counter", "press"];
+    case "napastnik": return ["counter", "counter", "two_one", "press"];
+    case "pomocnik": return ["press", "press", "counter", "two_one"];
+    default: return ["press", "press", "counter", "keeper", "two_one"];
+  }
+}
+
 /** Wyjście spod pressingu; użytkownik gra jako pomocnik, stoper, boczny albo skrzydłowy (inne ustawienie kolegów i presji). */
-function pressScenario(rn: Rn, seed: number, avoid: Variant | undefined, style: World["style"]): Built {
+function pressScenario(rn: Rn, seed: number, avoid: Variant | undefined, style: World["style"], position?: string): Built {
   const between = (a: number, b: number) => a + rn() * (b - a);
   const options = ([0, 1, 2] as Variant[]).filter((x) => x !== avoid);
   const variant = options[Math.floor(rn() * options.length)]!;
@@ -129,7 +151,7 @@ function pressScenario(rn: Rn, seed: number, avoid: Variant | undefined, style: 
   const gap = variant === 0 ? between(5.5, 7.5) : between(9, 12.5);
   const { j, A } = maker(rn, rn() < 0.5);
   const roll = rn();
-  const role = roll < 0.4 ? "pomocnik" : roll < 0.62 ? "stoper" : roll < 0.82 ? "boczny" : "skrzydłowy";
+  const role = roleFor(position, roll);
 
   const mx = 42 + j(3), my0 = 36 + j(9); // ustawienie „pomocnika”
   const sx = mx - 44, sy = my0 - 36; // przesunięcie względem ustawienia wzorcowego
@@ -250,14 +272,14 @@ function twoOneScenario(rn: Rn, seed: number, style: World["style"]): Built {
  * (ściana, zmiana strony, drybling, bezpośrednio, mieszany). W wyjściu spod pressingu dodatkowo wariant obrony (`avoid`).
  * Wynik zależy tylko od `seed`, więc „Jeszcze raz” odtwarza dokładnie tę samą sytuację.
  */
-export function randomScenario(seed: number, avoid?: Variant, avoidSituation?: Situation): Built & { seed: number } {
+export function randomScenario(seed: number, avoid?: Variant, avoidSituation?: Situation, position?: string): Built & { seed: number } {
   const rn = seeded(seed);
   const style = ATTACK_STYLES[Math.floor(rn() * ATTACK_STYLES.length)];
   // wagi: wyjście spod pressingu najczęściej, pozostałe po równo
-  const pool: Situation[] = ["press", "press", "counter", "keeper", "two_one"];
+  const pool = situationPool(position);
   const choices = pool.filter((s) => s !== avoidSituation);
   const situation = choices[Math.floor(rn() * choices.length)]!;
-  const built = situation === "counter" ? counterScenario(rn, seed, style) : situation === "keeper" ? keeperScenario(rn, seed, style) : situation === "two_one" ? twoOneScenario(rn, seed, style) : pressScenario(rn, seed, avoid, style);
+  const built = situation === "counter" ? counterScenario(rn, seed, style) : situation === "keeper" ? keeperScenario(rn, seed, style) : situation === "two_one" ? twoOneScenario(rn, seed, style) : pressScenario(rn, seed, avoid, style, position);
   return { ...built, seed };
 }
 

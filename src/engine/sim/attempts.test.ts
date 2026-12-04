@@ -29,3 +29,15 @@ describe("statystyki prób", () => {
     expect(mistakeLabel(at(0, "conceded", { kind: "lost", t: 1, by: "S1" }), nm)).toMatch(/za długo/);
   });
 });
+
+describe("statystyki wg sytuacji i trend", () => {
+  const mk = (cls: "clean" | "conceded", situation?: string) => ({ date: "d", variant: 0, situation, cls, first: null, lossAt: null });
+  it("grupuje po rodzaju sytuacji (brak pola = pressing) i liczy trend z ostatnich 10 wobec 10 poprzednich", () => {
+    const all = [...Array.from({ length: 10 }, () => mk("conceded", "keeper")), ...Array.from({ length: 10 }, () => mk("clean"))];
+    const s = attemptStats(all, (id) => id)!;
+    expect(s.bySituation.find((x) => x.situation === "press")?.clean).toBe(10);
+    expect(s.bySituation.find((x) => x.situation === "keeper")?.total).toBe(10);
+    expect(s.trend).toEqual({ dir: "up", last: 100, before: 0 });
+    expect(attemptStats(all.slice(0, 8), (id) => id)!.trend).toBeNull();
+  });
+});

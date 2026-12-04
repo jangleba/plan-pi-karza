@@ -6,6 +6,7 @@ import { SITUATIONS, VARIANTS, betterPlan, createScenario, classLabel, classify,
 import type { FeintKind } from "./engine/sim";
 import type { Recording, Situation, Variant, World } from "./engine/sim";
 import { addAttempt } from "./iq/attempts-store";
+import { Quiz } from "./iq/Quiz";
 import { ResultSheet, type ResultBundle } from "./iq/ResultSheet";
 import { LargeTitle } from "./ui";
 import { BALL_VISUAL_R, FIELD, FOG_COLOR, headingOf, makeBall, dashTexture, makeBallShadow, makeGoal, makePitch, makeStadium, skyTexture } from "./iq/scene";
@@ -29,8 +30,11 @@ type Act = { a: "pass" | "shot" | "cross" | "zwod" | "obrot"; id?: string };
 
 const Y = new THREE.Vector3(0, 1, 0);
 
-export default function IQ() {
+export default function IQ({ position }: { position?: string }) {
   const mount = useRef<HTMLDivElement>(null);
+  const posRef = useRef(position);
+  posRef.current = position;
+  const [quiz, setQuiz] = useState(false);
   const joy = useRef({ x: 0, y: 0 });
   const arrow = useRef<HTMLDivElement>(null);
   const act = useRef<Act | null>(null);
@@ -128,7 +132,8 @@ export default function IQ() {
 
       // symulacja: 17 żywych zawodników (nasza drużyna z Tobą + rywale z bramkarzami)
       // każda sytuacja jest nowa i losowa (ziarno z losowania); „Jeszcze raz” odtwarza tę samą po ziarnie
-      let scen = randomScenario(freshSeed());
+      let scenArgs: [Variant | undefined, Situation | undefined] = [undefined, undefined]; // parametry losowania: „Jeszcze raz” musi odtworzyć dokładnie tę samą sytuację
+      let scen = randomScenario(freshSeed(), undefined, undefined, posRef.current);
       let world: World = scen.world;
       setVariant(scen.variant); setSituation(scen.situation); setRole(scen.role);
       let rec: Recording = startRecording(world);
@@ -230,7 +235,8 @@ export default function IQ() {
 
       reset.current = (next: boolean) => {
         if (next) attempt.current++;
-        scen = next ? randomScenario(freshSeed(), scen.situation === "press" ? scen.variant : undefined, scen.situation) : randomScenario(scen.seed);
+        if (next) scenArgs = [scen.situation === "press" ? scen.variant : undefined, scen.situation];
+        scen = randomScenario(next ? freshSeed() : scen.seed, scenArgs[0], scenArgs[1], posRef.current);
         const v = scen.variant;
         world = scen.world;
         rec = startRecording(world);
@@ -515,6 +521,10 @@ export default function IQ() {
   return (
     <main className="mx-auto max-w-md px-5 pb-32 pt-14">
       <LargeTitle kind="iq" title="IQ" sub={SITUATIONS.find((x) => x.id === situation)!.title} />
+      <button onClick={() => setQuiz(true)} className="mb-3 flex w-full items-center justify-between rounded-2xl bg-card px-4 py-3 text-left shadow-[0_1px_2px_rgba(20,30,50,0.05)] ring-1 ring-black/[0.04] active:scale-[0.99]">
+        <span><span className="block text-[15px] font-semibold">Szybki quiz</span><span className="block text-xs text-muted">5 pytań po 10 s, bez grania</span></span>
+        <span className="text-lg text-muted" aria-hidden="true">›</span>
+      </button>
       <div ref={card} className={land ? "z-[60] overflow-hidden bg-black" : "relative overflow-hidden rounded-3xl border border-hairline bg-hairline shadow-sm"}
         style={land ? overlayStyle(rot, vp.w, vp.h) : undefined}>
         <div ref={mount} className={land ? "h-full w-full" : "h-[58vh] min-h-[340px] w-full"} />
@@ -568,6 +578,7 @@ export default function IQ() {
         )}
       </div>
 
+      {quiz && <Quiz position={position} onClose={() => setQuiz(false)} />}
       {editor && <LookEditor initial={myLook} onSave={(l) => { setMyLook(l); setEditor(false); }} onClose={() => setEditor(false)} />}
       {result && <ResultSheet r={result} onNext={() => reset.current(true)} onSame={() => reset.current(false)} />}
     </main>
