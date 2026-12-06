@@ -6,6 +6,8 @@ import { Empty } from "./Sketch";
 import { LargeTitle } from "./ui";
 import { SITUATIONS, VARIANTS, attemptStats, createScenario, summarizeQuiz } from "./engine/sim";
 import { loadQuiz } from "./iq/quiz-store";
+import { loadVision } from "./vision/store";
+import { summarizeVision, VISION_INFO } from "./engine/vision";
 import { loadAttempts } from "./iq/attempts-store";
 import { TREND_HEX } from "./progress/trend";
 import { Heatmap } from "./progress/Heatmap";
@@ -108,7 +110,8 @@ export function Progress({ profile, refreshKey }: { profile: Profile; refreshKey
   const iq = useMemo(() => { const names = createScenario(0).agents; return attemptStats(attempts, (id) => names.find((a) => a.id === id)?.name ?? id); }, [attempts]);
   const quizRounds = useMemo(loadQuiz, [refreshKey]);
   const quiz = useMemo(() => summarizeQuiz(quizRounds), [quizRounds]);
-  const empty = events.length === 0 && attempts.length === 0 && quizRounds.length === 0;
+  const vision = useMemo(() => summarizeVision(loadVision()), [refreshKey]);
+  const empty = events.length === 0 && attempts.length === 0 && quizRounds.length === 0 && vision.length === 0;
   const legend: Array<[string, string]> = [[TREND_HEX.green, "postęp"], [TREND_HEX.orange, "lekki spadek"], [TREND_HEX.red, "regres"]];
 
   return (
@@ -258,6 +261,20 @@ export function Progress({ profile, refreshKey }: { profile: Profile; refreshKey
               <div className="text-right"><div className="text-[22px] font-semibold leading-none tabular-nums">{quiz.bestPct}%</div><div className="mt-1 text-xs text-muted">najlepszych</div></div>
             </div>
             {quiz.weakest && <p className="mt-3 border-l-2 border-btn-line pl-3 text-[15px] leading-snug">Najsłabiej: {quiz.weakest.title} ({quiz.weakest.pct}% bezpiecznych). Ćwicz to w IQ.</p>}
+          </section>
+        </>
+      )}
+
+      {vision.length > 0 && (
+        <>
+          {label("IQ · wzrok i skanowanie")}
+          <section className={`${card} divide-y divide-hairline px-5`}>
+            {vision.map((v) => (
+              <div key={v.kind} className="flex items-center justify-between py-3">
+                <div><div className="text-[15px] font-semibold">{VISION_INFO[v.kind].title}</div><div className="text-xs text-muted">{v.total} prób{v.trend ? ` · ${v.trend === "up" ? "poprawa" : v.trend === "down" ? "spadek" : "bez zmian"}` : ""}</div></div>
+                <div className="text-right"><div className="text-[17px] font-semibold tabular-nums">{v.kind === "schulte" ? v.best.score.toFixed(1) : v.best.score}<span className="text-xs font-normal text-muted"> {VISION_INFO[v.kind].unit}</span></div><div className="text-xs text-muted">rekord</div></div>
+              </div>
+            ))}
           </section>
         </>
       )}

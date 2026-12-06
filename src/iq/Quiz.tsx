@@ -10,7 +10,7 @@ const C = { us: "#2f6fb3", them: "#c8443f", gk: "#e0b23a", me: "#1d1d1f", ok: "#
 const GRADE_TEXT: Record<QuizAnswer["grade"], string> = { best: "Najlepsze zagranie", ok: "Bezpieczne, ale jest lepsze", bad: "Podanie przecięte", timeout: "Czas minął" };
 
 /** Plansza z góry w chwili decyzji: kadr dopasowany do zawodników, tory podań widać dopiero po odpowiedzi. */
-export function Board({ world, rated, best, reveal, onPick, picked }: { world: World; rated: OptionResult[]; best: string; reveal: boolean; onPick: (id: string) => void; picked: string | null }) {
+export function Board({ world, rated, best, reveal, onPick, picked, hideRivals }: { hideRivals?: boolean; world: World; rated: OptionResult[]; best: string; reveal: boolean; onPick: (id: string) => void; picked: string | null }) {
   const agents = world.agents;
   const me = agents.find((a) => a.id === "P")!;
   const xs = agents.map((a) => a.pos.x), ys = agents.map((a) => a.pos.y);
@@ -26,7 +26,7 @@ export function Board({ world, rated, best, reveal, onPick, picked }: { world: W
         const col = r.kept ? C.ok : C.bad;
         return <line key={r.id} x1={me.pos.x} y1={me.pos.y} x2={a.pos.x} y2={a.pos.y} stroke={col} strokeWidth={r.id === best ? 1.1 : 0.55} strokeDasharray={r.kept ? undefined : "1.6 1.2"} opacity={0.95} />;
       })}
-      {agents.map((a) => {
+      {agents.filter((a) => !(hideRivals && a.team !== "us")).map((a) => {
         const mate = a.team === "us" && a.id !== "P";
         const tappable = mate && !reveal;
         const fill = a.id === "P" ? C.me : a.role === "GK" ? C.gk : a.team === "us" ? C.us : C.them;

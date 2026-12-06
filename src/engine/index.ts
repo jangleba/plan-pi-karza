@@ -31,3 +31,4 @@ export * from "./favorites";
 export * from "./extra";
 export * from "./exercise";
 export * from "./sprint-video";
+export * from "./vision";

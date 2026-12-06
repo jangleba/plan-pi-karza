@@ -7,6 +7,7 @@ import type { FeintKind } from "./engine/sim";
 import type { OptionResult, Recording, Situation, Variant, World } from "./engine/sim";
 import { addAttempt } from "./iq/attempts-store";
 import { Quiz, Board } from "./iq/Quiz";
+import { VisionSection } from "./vision/Vision";
 import { scoped } from "./lib/store";
 import { ResultSheet, type ResultBundle } from "./iq/ResultSheet";
 import { LargeTitle } from "./ui";
@@ -600,6 +601,7 @@ export default function IQ({ position }: { position?: string }) {
       </div>
 
       {quiz && <Quiz position={position} onClose={() => setQuiz(false)} />}
+      <VisionSection />
       {editor && <LookEditor initial={myLook} onSave={(l) => { setMyLook(l); setEditor(false); }} onClose={() => setEditor(false)} />}
       {result && <ResultSheet r={result} onNext={() => { reset.current(true); if (!learnRef.current) { setP("play"); enterLand(); } }} onSame={() => { reset.current(false); if (!learnRef.current) { setP("play"); enterLand(); } }} />}
     </main>
