@@ -169,3 +169,49 @@ export function summarizeVision(results: VisionResult[]): VisionSummary[] {
   }
   return out;
 }
+
+export type VisionStats = Record<string, number>;
+
+/** Wnioski po ćwiczeniu: co wynik znaczy, co poszło słabiej i co zrobić następnym razem. Bez ocen medycznych. */
+export function visionInsights(kind: VisionKind, score: number, s: VisionStats, prevBest?: number | null): string[] {
+  const out: string[] = [];
+  const hi = VISION_INFO[kind].higherIsBetter;
+  if (kind === "saccade") {
+    const total = (s.hits ?? 0) + (s.misses ?? 0), acc = total ? Math.round(((s.hits ?? 0) / total) * 100) : 0;
+    out.push(`Trafiłeś ${s.hits} celów w 45 s (około ${((s.hits ?? 0) / 4.5).toFixed(1)} na 10 s), celność ${acc}%.`);
+    if (acc < 80) out.push("Dużo dotknięć obok celu: zwolnij o pół kroku. Najpierw ustaw wzrok na celu, dopiero potem dotykaj.");
+    else out.push("Celność dobra. Teraz możesz przyspieszać: łap cel wzrokiem jeszcze zanim ręka ruszy.");
+    out.push("W grze to zmiana spojrzenia z piłki na kolegę i z powrotem. Im szybsza i dokładniejsza, tym więcej widzisz przed przyjęciem piłki.");
+  } else if (kind === "pursuit") {
+    out.push(`Odczytałeś ${score} z ${s.n} cyfr.`);
+    out.push(score >= (s.n ?? 6) - 1 ? "Płynnie utrzymujesz wzrok na ruchomym celu. Spróbuj od razu jeszcze raz, bo kropka za każdym razem jedzie nieco inaczej." : "Cyfra mignęła Ci, gdy wzrok „odskakiwał” od kropki. Nie goń jej skokami, tylko płynnie jedź za nią oczami i trzymaj głowę nieruchomo.");
+    out.push("W grze to śledzenie piłki lub rywala w ruchu, gdy głowa pracuje na boki.");
+  } else if (kind === "reaction") {
+    out.push(`Mediana reakcji ${score} ms; pominięcia: ${s.misses}, dotknięcia na czerwone: ${s.falseAlarms}.`);
+    if ((s.falseAlarms ?? 0) > 0) out.push("Dotknąłeś przy czerwonym: ręka wyprzedza oczy. Najpierw zobacz kolor, potem rusz palec. To ćwiczy hamowanie, czyli np. odpuszczenie faulu lub spalonego.");
+    if ((s.misses ?? 0) > 2) out.push("Kilka zielonych bez reakcji: skup uwagę i trzymaj palec blisko ekranu.");
+    if (!(s.falseAlarms) && !(s.misses)) out.push(score < 350 ? "Szybko i bez pomyłek. To bardzo dobry wynik." : "Bez pomyłek. Kolejny cel: zejść z czasem niżej, nie tracąc dokładności.");
+  } else if (kind === "memory") {
+    out.push(`Poprawnych podań: ${score} z ${s.n}.`);
+    out.push(score >= (s.n ?? 5) - 1 ? "Dobrze zapamiętujesz układ. Skanuj tak samo przed przyjęciem piłki: kto jest wolny, gdzie rywal." : "Spróbuj zapamiętywać grupami: najpierw rywale blisko piłki, potem koledzy wolni za ich plecami.");
+  } else if (kind === "schulte") {
+    out.push(`Czas ${score.toFixed(1)} s, pomyłek: ${s.errors}.`);
+    if ((s.errors ?? 0) > 2) out.push("Sporo pomyłek: szukasz wzrokiem zbyt wąsko. Patrz na środek tablicy i staraj się widzieć całość naraz.");
+    else out.push(score < 30 ? "Bardzo szybkie skanowanie." : "Spokojnie. Z każdą próbą czas zwykle spada, bo wzrok uczy się widzieć całość.");
+  }
+  if (prevBest != null) {
+    const better = hi ? score > prevBest : score < prevBest;
+    out.push(better ? "To Twój nowy rekord." : score === prevBest ? "Wynik równy rekordowi." : "Rekord bez zmian: spróbuj jeszcze raz, wynik w pojedynczej próbie waha się.");
+  } else out.push("To Twój pierwszy wynik. Będzie punktem odniesienia do porównań.");
+  return out;
+}
+
+/** Wnioski po rundzie quizu: gdzie kończył się czas i gdzie podania były przecięte. */
+export function quizInsights(rounds: Array<{ situation: string; grade: string }>, titleOf: (s: string) => string): string[] {
+  const out: string[] = [];
+  const to = rounds.filter((r) => r.grade === "timeout").length, bad = rounds.filter((r) => r.grade === "bad");
+  if (to > 0) out.push(`${to}× skończył się czas. W meczu decyzja musi zapaść, zanim rywal zamknie linię: wybierz kolegę, który jest najbardziej wolny.`);
+  if (bad.length) out.push(`Przecięte podania: ${[...new Set(bad.map((r) => titleOf(r.situation)))].join(", ")}. Sprawdź, czy rywal nie stoi na linii między Tobą a kolegą.`);
+  if (!to && !bad.length) out.push("Wszystkie podania bezpieczne. Następnym celem są te najlepsze, czyli do kolegi najdalej do przodu.");
+  return out;
+}

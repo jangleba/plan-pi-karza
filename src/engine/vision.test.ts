@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { figureEight, median, pursuitRounds, reactionPlan, saccadeTargets, schulteGrid, scoreReaction, summarizeVision, type VisionResult } from "./vision";
+import { quizInsights, visionInsights, figureEight, median, pursuitRounds, reactionPlan, saccadeTargets, schulteGrid, scoreReaction, summarizeVision, type VisionResult } from "./vision";
 
 describe("wzrok", () => {
   it("skoki wzroku: cele daleko od poprzednich i w obszarze", () => {
@@ -39,5 +39,11 @@ describe("wzrok", () => {
     const sch = s.find((x) => x.kind === "schulte")!;
     expect(sch.best.score).toBe(29); expect(sch.trend).toBe("up");
     expect(s.find((x) => x.kind === "saccade")!.trend).toBeNull();
+  });
+  it("wnioski: każde ćwiczenie ma komentarz, reakcja ostrzega przed dotknięciem na czerwone", () => {
+    for (const k of ["saccade", "pursuit", "reaction", "memory", "schulte"] as const) expect(visionInsights(k, 10, { hits: 10, misses: 2, n: 6, errors: 1, falseAlarms: 0 }, null).length).toBeGreaterThanOrEqual(2);
+    expect(visionInsights("reaction", 400, { misses: 0, falseAlarms: 2 }, 380).join(" ")).toContain("czerwonym");
+    expect(visionInsights("schulte", 25, { errors: 0 }, 30).join(" ")).toContain("rekord");
+    expect(quizInsights([{ situation: "press", grade: "timeout" }, { situation: "press", grade: "bad" }], (s) => s).length).toBe(2);
   });
 });

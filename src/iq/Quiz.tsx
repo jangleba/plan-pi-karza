@@ -3,6 +3,8 @@ import { gradeAnswer, nextQuestion, summarizeQuiz, FIELD_H, FIELD_W, type Option
 import { localISO } from "../engine";
 import { Overlay } from "../Overlay";
 import { addQuizRounds } from "./quiz-store";
+import { quizInsights } from "../engine/vision";
+import { SITUATIONS } from "../engine/sim";
 
 const ROUND = 5;
 const TIME = 10;
@@ -125,6 +127,12 @@ export function Quiz({ position, onClose }: { position?: string; onClose: () => 
             <p className="mt-4 text-[15px] leading-snug">
               {summary.safePct >= 80 ? "Dobrze czytasz grę. Wróć jutro po kolejną rundę." : summary.safePct >= 50 ? "Jest nieźle. Zwróć uwagę, kto jest wolny za plecami presji." : "Zatrzymaj się na sekundę i sprawdź, które podania są przecięte, zanim zagrasz."}
             </p>
+            <div className="mt-5 rounded-2xl bg-canvas p-4 text-left">
+              <p className="mb-2 text-sm font-semibold">Wnioski</p>
+              <ul className="space-y-2">{quizInsights(rounds.current, (id) => SITUATIONS.find((x) => x.id === id)?.title ?? id).map((t, i) => <li key={i} className="text-[14px] leading-snug">{t}</li>)}</ul>
+              <p className="mb-1 mt-3 text-xs text-muted">Pytania po kolei:</p>
+              <ul className="text-[14px]">{rounds.current.map((r, i) => <li key={i} className="flex justify-between py-0.5"><span>{i + 1}. {SITUATIONS.find((x) => x.id === r.situation)?.title ?? r.situation}</span><span style={{ color: r.grade === "best" || r.grade === "ok" ? C.ok : C.bad }}>{r.grade === "best" ? "najlepsze" : r.grade === "ok" ? "bezpieczne" : r.grade === "bad" ? "przecięte" : "brak czasu"}</span></li>)}</ul>
+            </div>
             <button onClick={again} className="mt-6 w-full rounded-2xl bw-grad py-4 text-base font-medium">Jeszcze jedna runda</button>
             <button onClick={onClose} className="mt-2 w-full py-3 text-sm text-muted">Wróć do IQ</button>
           </div>
