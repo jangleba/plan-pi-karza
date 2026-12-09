@@ -13,6 +13,7 @@ import { useSkippedVersion } from "./lib/skipped";
 import { useExtrasVersion } from "./lib/extras";
 import { MiniTile } from "./TileIcon";
 import { rise } from "./ui";
+import { loadReturnBreak, saveReturnBreak } from "./lib/returnStore";
 
 // Moduł nauki ładuje się dopiero po otwarciu (osobny fragment pakietu): nie spowalnia strony głównej.
 const EnglishModule = lazy(() => import("./english/EnglishModule"));
@@ -105,6 +106,8 @@ export function Start({ profile, checkIn, effective, loadNote, checkedIn, onChec
       </div>
       <h1 className="mb-6 text-[32px] font-semibold tracking-tight">{profile.name ? `Cześć, ${profile.name}` : "Dziś"}</h1>
 
+      {(profile.goal === "return" || profile.goal2 === "return") && <ReturnQuestion />}
+
       <section className="bw-rise mb-3 flex items-center gap-4 rounded-[26px] bg-card px-4 py-3 shadow-[0_1px_2px_rgba(20,30,50,0.05)] ring-1 ring-black/[0.04]">
         <Ring small value={readinessScore(effective)} done={checkedIn} onTap={() => setOpen(true)} />
         <div className="min-w-0 flex-1">
@@ -154,5 +157,27 @@ export function Start({ profile, checkIn, effective, loadNote, checkedIn, onChec
         </Sheet>
       )}
     </main>
+  );
+}
+
+/** Cel „powrót po przerwie": pytamy o powód. Uraz lub choroba = bez sprintu, skoków i interwałów do potwierdzenia przez lekarza. */
+function ReturnQuestion() {
+  const [b, setB] = useState(loadReturnBreak);
+  const set = (reason: "rest" | "injury" | "illness") => { const n = { reason, cleared: false }; saveReturnBreak(n); setB(n); };
+  const clear = () => { const n = { reason: b!.reason, cleared: true }; saveReturnBreak(n); setB(n); };
+  const opts: Array<["rest" | "injury" | "illness", string]> = [["rest", "Zwykła przerwa"], ["injury", "Kontuzja"], ["illness", "Choroba"]];
+  return (
+    <section className="mb-3 rounded-[26px] bg-card p-4 ring-1 ring-black/[0.04]">
+      <p className="text-[15px] font-semibold">Dlaczego miałeś przerwę?</p>
+      <div className="mt-2 grid grid-cols-3 gap-2">
+        {opts.map(([v, t]) => <button key={v} aria-pressed={b?.reason === v} onClick={() => set(v)} className={`rounded-xl px-1 py-2.5 text-xs ${b?.reason === v ? "bw-sel font-medium" : "bg-canvas text-ink"}`}>{t}</button>)}
+      </div>
+      {b && b.reason !== "rest" && (b.cleared
+        ? <p className="mt-2 text-[13px] text-muted">Zaznaczono zgodę lekarza lub fizjoterapeuty. Wracamy stopniowo.</p>
+        : <div className="mt-2 text-[13px] leading-snug text-muted">
+            <p>Do czasu zgody lekarza lub fizjoterapeuty plan nie zawiera sprintu, skoków ani intensywnych interwałów.</p>
+            <button onClick={clear} className="mt-2 rounded-xl bg-canvas px-3 py-2 text-xs font-medium text-ink">Mam zgodę lekarza lub fizjoterapeuty</button>
+          </div>)}
+    </section>
   );
 }

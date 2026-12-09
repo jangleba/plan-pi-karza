@@ -18,6 +18,7 @@ Przestrzenie: `bw:guest:*` oraz `bw:u:<id konta>:*`. Zmiana konta nie kopiuje an
 | Podsumowania analiz sprintu z nagrania (splity, prędkość szczytowa, średni kontakt/lot, długość kroku; **bez filmu i bez szkieletu**, max 60 wpisów) | `sprintAnalyses` | Tylko na urządzeniu; film jest analizowany lokalnie i nigdzie nie wysyłany |
 | Odpowiedzi z quizu IQ (data, rodzaj sytuacji, ocena: najlepsze / bezpieczne / przecięte / czas minął; maks. 300) | `iqQuiz` | Tylko na urządzeniu; bez danych zdrowotnych |
 | Wyniki ćwiczeń wzroku i uwagi (data, rodzaj ćwiczenia, wynik; maks. 200) | `iqVision` | Tylko na urządzeniu; bez danych zdrowotnych |
+| Powód przerwy (przerwa / kontuzja / choroba) i zaznaczona zgoda lekarza | `returnBreak` | Tylko na urządzeniu; dane o zdrowiu, nie synchronizowane |
 | Wyniki sygnałów reakcji (data, tryb, liczba sygnałów, poprawne reakcje; maks. 100) | `signalResults` | Tylko na urządzeniu; bez danych zdrowotnych |
 | Check-iny (samopoczucie, regeneracja po wczoraj, „dziś mniej”) | `checkIn:*` | j.w. W chmurze (tabela `check_ins`, kolumny `recovery`, `feeling`, `less`) |
 | Cel zawodnika (liga jako własna ambicja, do dwóch celów treningowych, data) i ukrycie karty „Ustal swój cel” | `ambition`, `ambitionDismissed` | Tylko na urządzeniu, bez synchronizacji, chmury i AI. Samopoczucia ani żadnych odpowiedzi o stanie psychicznym nie zbieramy ani nie zapisujemy |

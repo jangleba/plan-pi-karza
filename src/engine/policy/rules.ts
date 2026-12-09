@@ -57,8 +57,13 @@ export const REASON_CODES = {
   SAFETY_STOP: { pl: "Nowy ból, uraz lub złe samopoczucie: dziś bez treningu.", en: "New pain, injury or feeling unwell: no training today." },
   MEASUREMENT_LOW_QUALITY: { pl: "Nagranie jest zbyt słabej jakości, więc nie podajemy wyniku. Powtórz pomiar.", en: "The recording quality is too low, so no result is given. Please repeat the test." },
   CHECKIN_MISSING: { pl: "Bez check-inu pokazujemy lżejszy plan, bez maksymalnego sprintu i interwałów.", en: "Without a check-in we show a lighter plan, without max sprints and intervals." },
+  RETURN_UNCLEARED: { pl: "Przerwa po kontuzji lub chorobie: bez sprintu, skoków i intensywnych interwałów, dopóki nie potwierdzi tego lekarz lub fizjoterapeuta.", en: "Break after an injury or illness: no sprinting, jumping or hard intervals until a doctor or physiotherapist clears you." },
   MATCH_WINDOW: { pl: "Dzień blisko meczu: ograniczamy sprint, skoki i ciężkie ćwiczenia nóg.", en: "Day near a match: we limit sprinting, jumps and heavy leg work." },
 } as const;
+/** Migawka wersji reguł w chwili generowania planu: historia zostaje odtwarzalna po zmianie reguł (V2 T34). */
+export function ruleVersions(): Record<string, number> {
+  return Object.fromEntries(Object.entries(RULES).map(([id, r]) => [id, r.version]));
+}
 export type ReasonCode = keyof typeof REASON_CODES;
 
 /** Liczbowy parametr reguły (rzuca, gdy brak: błąd konfiguracji ma być widoczny w testach, nie w UI). */

@@ -23,5 +23,19 @@ export const LICENSES: LicenseEntry[] = [
   { id: "deps", name: "Zależności (React, TanStack, Three.js, Leaflet, supabase-js, Tailwind i in.)", used: "kod aplikacji", license: "w większości MIT/BSD/Apache-2.0 – zestawienie generowane: docs/REJESTR-LICENCJI.md", attribution: null, note: "Zestawienie pochodzi z package.json zainstalowanych pakietów (npm run licenses).", status: "ok" },
 ];
 
+/** Pliki w public/, które wchodzą do builda, przypisane do wpisu rejestru. Plik spoza manifestu lub z wpisem „do_ustalenia"/niekomercyjnym blokuje build komercyjny. */
+export const ASSET_MANIFEST: Record<string, string> = {
+  "iq/player.glb": "mixamo", "iq/idle.json": "mixamo", "iq/walking.json": "mixamo", "iq/soccer-pass.json": "mixamo",
+};
+
+/** Zasoby, które nie mogą trafić do komercyjnego builda (brak potwierdzonych praw albo licencja niekomercyjna). */
+export function commercialBlockers(files: string[]): string[] {
+  const byId = new Map(LICENSES.map((l) => [l.id, l]));
+  return files.filter((f) => {
+    const l = byId.get(ASSET_MANIFEST[f] ?? "");
+    return !l || l.status !== "ok" || /(^|\W)NC(\W|$)|niekomercyj/i.test(l.license);
+  });
+}
+
 /** Linie uznania autorstwa wymagane do pokazania w aplikacji. */
 export const requiredAttributions = (): string[] => LICENSES.filter((l) => l.attribution).map((l) => l.attribution!);

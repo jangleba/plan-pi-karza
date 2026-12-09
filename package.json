@@ -12,7 +12,8 @@
     "build:dev": "vite build --mode development",
     "preview": "wrangler --cwd .output dev",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --dir src"
+    "test": "vitest run --dir src",
+    "check:assets": "BALLWISE_COMMERCIAL=1 vitest run src/legal/assets.test.ts"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "1.1.0",

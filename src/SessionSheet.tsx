@@ -18,6 +18,7 @@ import { CueTrainer } from "./CueTrainer";
 import { SignalTrainer } from "./SignalTrainer";
 import { WarmupTimer } from "./WarmupTimer";
 import { REASON_CODES, decideDay } from "./engine/policy";
+import { loadReturnBreak } from "./lib/returnStore";
 import { enforceDecision } from "./engine/policy/enforce";
 import { RUN_COOLDOWN, RUN_WARMUP, warmupTotalMin } from "./engine/warmup";
 import type { RunAlt } from "./engine/exercise/running";
@@ -112,7 +113,8 @@ export function SessionSheet({
   const [sprintSaved, setSprintSaved] = useState(false);
   const checkKey = JSON.stringify(checkIn);
   /** Decyzja dnia: bezpieczeństwo, okno meczowe, klub i brak check-inu. Działa także dla planu ręcznie zmienionego (stosowana po odtworzeniu zmian). */
-  const decision = useMemo(() => decideDay({ phase: day.phase, checkedIn, isClub: day.isClub, symptom: checkIn.symptom }), [day.phase, checkedIn, day.isClub, checkIn.symptom]);
+  const rb = useMemo(loadReturnBreak, []);
+  const decision = useMemo(() => decideDay({ phase: day.phase, checkedIn, isClub: day.isClub, symptom: checkIn.symptom, returnReason: rb?.reason, returnCleared: rb?.cleared }), [day.phase, checkedIn, day.isClub, checkIn.symptom, rb]);
   const plan = useMemo(() => {
     if (!found) return null;
     const base = generateSession(ctx, found.template, { date: day.date, deload: found.deload });

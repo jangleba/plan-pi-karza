@@ -22,7 +22,7 @@ Specyfikacja: `docs/BALLWISE-V2-SPEC.md` (nadrzędna). Statusy: **OK** = wdrożo
 | 03 RIR/RPE | OK (zmiana) | **KONFLIKT usunięty:** hipertrofia „ostatnia seria do upadku” (0 RIR) wycięta. RIR: dorośli 2, początkujący i 16–17 lat 3, hipertrofia doświadczonych 1. `setRIR` i `sessionRPE` nie są jeszcze rozdzielone w danych. |
 | 04 Progresja | OK (zmiana) | Zwiększenie dopiero po **dwóch porównywalnych** wykonaniach (ten sam ciężar, potwierdzone powtórzenia), po tej samej konwencji; brak danych = ciężar zostaje. |
 | 05 Przerwy | OK | Główne 150 s, pomocnicze 90 s, izolacje 60 s. |
-| 06 Deload | KONFLIKT (zostawiony) | Tydzień 5 cyklu to preferencja produktu (K), nie obowiązek wg dowodów; parametr w rejestrze. Decyzja do podjęcia: wyłączyć lub uzależnić od zmęczenia. |
+| 06 Deload | ŚWIADOMA ODSTĘPKA | Decyzja właściciela produktu: tydzień 5 cyklu zostaje obowiązkowy (K, parametr produktu, nie wynik badań). Rozbieżność ze specyfikacją udokumentowana. |
 | 07 Siła w sezonie | OK | Szablon utrzymania w sezonie (1–2 sesje). |
 | 08 Młodzież 16–17 | OK | Gate 16+, opiekun, nadzór nad ćwiczeniami ryzykownymi, mniejsze dawki, sprint do 30 m, 3–4 RIR. |
 | 09 Nordic/RDL | CZĘŚCIOWO | Wariant wspomagany jest regresją; brak reguły „bez nowego ekscentryka tuż przed meczem” poza `eccentric_lower` w oknach MD-2/MD+1/MD-1. |
@@ -44,7 +44,7 @@ Specyfikacja: `docs/BALLWISE-V2-SPEC.md` (nadrzędna). Statusy: **OK** = wdrożo
 | 25 sRPE | CZĘŚCIOWO | `sRpeAu`, dedup, sumy z kompletnością. Dotychczasowe obciążenie tygodnia używa stałych per rodzaj sesji (planowane), nie wykonanych. Brak wskaźnika stosunku obciążeń w kodzie (test pilnuje). |
 | 26 Check-in | OK | Dodano pole objawów; brak danych = unknown. Brak pytań o sen/bolesność. |
 | 27 Mecze co 3–4 dni | OK | Zagęszczenie ≤96 h blokuje ciężkie dodatki. |
-| 28 Powrót po przerwie | KONFLIKT (otwarte) | Cel „powrót po przerwie” nie rozróżnia przerwy od urazu/choroby. |
+| 28 Powrót po przerwie | WDROŻONE | Pytanie o powód (przerwa / kontuzja / choroba) na ekranie startowym; uraz lub choroba bez zaznaczonej zgody lekarza blokują sprint, skoki, hamowanie, HIIT, RSA i ekscentryki nóg (`RETURN_UNCLEARED`, `requiresReview`). Zgoda jest deklaracją użytkownika, aplikacja jej nie weryfikuje. Klucz `returnBreak`. |
 | 29–31 Rozgrzewka/schłodzenie/PAPE | OK/CZĘŚCIOWO | Rozgrzewka dynamiczna z licznikiem, opcjonalne schłodzenie; PAPE nie wdrożono (zgodnie z zaleceniem). |
 | 32–37 IQ | CZĘŚCIOWO | Scenariusze z kilkoma poprawnymi opcjami, bez globalnego wyniku; brak okluzji czasowej i pól `phaseOfPlay/numericalBalance/reviewStatus`; brak stroboskopu. |
 | 38–40 Młodzież/płeć/wiek | OK | Bez korekt wg płci, cyklu ani wieku 30+; wiek i poziom osobne. |
@@ -59,7 +59,7 @@ Specyfikacja: `docs/BALLWISE-V2-SPEC.md` (nadrzędna). Statusy: **OK** = wdrożo
 
 ## Testy
 
-`npx tsc --noEmit`: bez błędów. `npx vitest run`: 79+ plików, **791 testów PASS, 11 `todo`**. `npm run build`: OK. Testy akceptacyjne V2 w `src/engine/policy/acceptance.test.ts` (T01–T05, T07, T08, T10, T13, T14, T16–T20, T23, T24, T29–T31) i `src/exercise-engine.smoke.test.ts` (T03 w interfejsie). Brakujące (`it.todo`): T06, T09, T15, T21, T22, T25–T28, T32–T35 z powodem w kodzie testu.
+`npx tsc --noEmit`: bez błędów. `npx vitest run`: 79+ plików, **801 testów PASS, 1 pominięty, 7 `todo`**. `npm run build`: OK. Testy akceptacyjne V2 w `src/engine/policy/acceptance.test.ts` (T01–T05, T07, T08, T10, T13, T14, T16–T20, T23, T24, T29–T31) i `src/exercise-engine.smoke.test.ts` (T03 w interfejsie). Dopisane: T06 (funkcja `topUpOffer`, bez UI i bez wprowadzania minut), T28 (`src/legal/assets.test.ts`, `npm run check:assets` pada przy `BALLWISE_COMMERCIAL=1`, dopóki prawa do plików Mixamo nie są potwierdzone), T32, T34 (migawka `ruleVersions` w wyborze ćwiczenia). Brakujące (`it.todo`): T09, T15, T21, T22, T25–T27, T33, T35 z powodem w kodzie testu.
 
 ## Zmienione pliki (skrót)
 
@@ -67,4 +67,4 @@ Nowe: `src/engine/policy/*`, `docs/BALLWISE-V2-SPEC.md`, `docs/AUDYT-V2.md`. Zmi
 
 ## Niewdrożone i otwarte
 
-P0: nie ma bloku „top-up” (T06), blokady assetów w buildzie (T28), osobnych ścieżek powrotu po urazie (T32). P1: podział metryk sprintu, tygodniowe serie na wzorzec, rejestr wersji reguł w planie (T34), przeniesienie reszty magicznych liczb do rejestru. P2: okluzja czasowa w IQ, `validationStatus` pomiarów, normy, `assetManifest`. Wymagane poza kodem: przegląd prawnika (RODO, MDR, płatności 16–17) i trenera przygotowania motorycznego; walidacja pomiarów z platformą siłową i fotokomórkami.
+P0: T06 ma tylko logikę, bez wejścia „minuty meczu” i bez przycisku w UI. P1: podział metryk sprintu, tygodniowe serie na wzorzec, przeniesienie reszty magicznych liczb do rejestru. P2: okluzja czasowa w IQ, `validationStatus` pomiarów, normy, `assetManifest`. Wymagane poza kodem: przegląd prawnika (RODO, MDR, płatności 16–17) i trenera przygotowania motorycznego; walidacja pomiarów z platformą siłową i fotokomórkami.

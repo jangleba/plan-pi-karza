@@ -121,6 +121,8 @@ export interface Selection {
   reasonPl: string;
   rejected: Array<{ variantId: string; code: string }>;
   policyVersion: number;
+  /** Wersje reguł rejestru w chwili wyboru (stare wpisy bez pola pozostają ważne). */
+  ruleVersions?: Record<string, number>;
   seed: string;
 }
 
