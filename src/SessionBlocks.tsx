@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { WarmupTimer } from "./WarmupTimer";
+import { warmupSteps, warmupTotalMin } from "./engine/warmup";
 import { EXERCISES, choiceNote, displayName, estimatedRM, isLoaded } from "./engine";
 import type { Block, WeightLog } from "./engine";
 
@@ -26,6 +29,7 @@ interface Props {
 const restLabel = (s: number): string => (s < 60 ? `${s} s` : `${(s / 60).toString().replace(".", ",")} min`);
 
 export function SessionBlocks({ blocks, mode, log, weights, onWeight, onOpen, onChange }: Props) {
+  const [warm, setWarm] = useState(false);
   return (
     <ol className="mt-4 flex flex-col gap-4">
       {blocks.map((b, bi) => {
@@ -38,6 +42,10 @@ export function SessionBlocks({ blocks, mode, log, weights, onWeight, onOpen, on
               </h3>
               {hint && <span className="text-xs text-muted">{hint}</span>}
             </div>
+            {b.title === "Warm-up" && b.items.length > 0 && (
+              <button onClick={() => setWarm(true)} className="mb-1.5 ml-1 text-xs font-medium text-accent">Start z licznikiem (ok. {warmupTotalMin(warmupSteps(b.items, displayName))} min)</button>
+            )}
+            {warm && b.title === "Warm-up" && <WarmupTimer steps={warmupSteps(b.items, displayName)} onClose={() => setWarm(false)} />}
             <div className="rounded-2xl bg-canvas p-3">
               {b.items.map((i, ii) => {
                 const e = EXERCISES[i.exerciseId];
