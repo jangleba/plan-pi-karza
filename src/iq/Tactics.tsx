@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { FIELD_H, FIELD_W, nextQuestion, rateOptions, type OptionResult, type World } from "../engine/sim";
 import { Overlay } from "../Overlay";
+import { BallMark, Marker, Pitch, PitchDefs } from "./Pitch";
 
 const C = { us: "#2f6fb3", them: "#c8443f", gk: "#e0b23a", me: "#1d1d1f", ok: "#2e9e62", bad: "#c8443f" };
 
@@ -48,10 +49,9 @@ export function Tactics({ position, onClose }: { position?: string; onClose: () 
           <button onClick={onClose} className="text-sm text-muted">Zamknij</button>
         </div>
         <p className="mb-2 text-[15px] leading-snug">Przesuwaj zawodników palcem. Linie pokazują, czy podanie dojdzie.</p>
-        <svg ref={svg} viewBox={`0 0 ${FIELD_W} ${FIELD_H}`} className="w-full shrink-0 touch-none select-none rounded-2xl" style={{ background: "#3f9a5b" }}
+        <svg ref={svg} viewBox={`0 0 ${FIELD_W} ${FIELD_H}`} className="w-full shrink-0 touch-none select-none rounded-2xl"
           onPointerMove={move} onPointerUp={drop} onPointerCancel={drop}>
-          <rect x={0.3} y={0.3} width={FIELD_W - 0.6} height={FIELD_H - 0.6} fill="none" stroke="#ffffff88" strokeWidth={0.4} />
-          <line x1={FIELD_W / 2} y1={0} x2={FIELD_W / 2} y2={FIELD_H} stroke="#ffffff88" strokeWidth={0.4} />
+          <PitchDefs /><Pitch />
           {rated.map((r) => {
             const a = world.agents.find((x) => x.id === r.id)!;
             return <line key={r.id} x1={me.pos.x} y1={me.pos.y} x2={a.pos.x} y2={a.pos.y} stroke={r.kept ? C.ok : C.bad} strokeWidth={r.id === best ? 1.1 : 0.55} strokeDasharray={r.kept ? undefined : "1.6 1.2"} />;
@@ -61,12 +61,11 @@ export function Tactics({ position, onClose }: { position?: string; onClose: () 
             return (
               <g key={a.id} onPointerDown={(e) => { (e.target as Element).setPointerCapture?.(e.pointerId); setDrag(a.id); }} style={{ cursor: "grab" }}>
                 <circle cx={a.pos.x} cy={a.pos.y} r={4.2} fill="transparent" />
-                {a.id === best && <circle cx={a.pos.x} cy={a.pos.y} r={3.4} fill="none" stroke="#fff" strokeWidth={0.6} />}
-                <circle cx={a.pos.x} cy={a.pos.y} r={a.id === "P" ? 2.1 : 1.7} fill={fill} stroke="#fff" strokeWidth={0.35} />
-                {a.team === "us" && <text x={a.pos.x} y={a.pos.y + 0.8} fontSize={2.2} fontWeight={700} textAnchor="middle" fill="#fff" style={{ pointerEvents: "none" }}>{a.number}</text>}
+                <Marker x={a.pos.x} y={a.pos.y} fill={fill} num={a.team === "us" ? a.number : undefined} r={a.id === "P" ? 2.1 : 1.8} ring={a.id === best ? "#fff" : undefined} />
               </g>
             );
           })}
+          <BallMark x={world.ball.pos.x} y={world.ball.pos.y} />
         </svg>
         <p className="mt-3 text-[17px] font-semibold leading-snug">{verdict}</p>
         <ul className="mt-3 space-y-1.5 text-[14px]">

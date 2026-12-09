@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { gradeAnswer, nextQuestion, summarizeQuiz, FIELD_H, FIELD_W, type OptionResult, type QuizAnswer, type QuizQuestion, type QuizRound, type World } from "../engine/sim";
 import { localISO } from "../engine";
 import { Overlay } from "../Overlay";
+import { BallMark, Marker, Pitch, PitchDefs } from "./Pitch";
 import { addQuizRounds } from "./quiz-store";
 import { quizInsights } from "../engine/vision";
 import { SITUATIONS } from "../engine/sim";
@@ -20,9 +21,8 @@ export function Board({ world, rated, best, reveal, onPick, picked, hideRivals }
   const y0 = 0, y1 = FIELD_H;
   const w = x1 - x0, h = y1 - y0;
   return (
-    <svg viewBox={`${x0} ${y0} ${w} ${h}`} className="w-full shrink-0 rounded-2xl" style={{ background: "#3f9a5b" }} role="img" aria-label="Układ zawodników w chwili decyzji">
-      <rect x={0.3} y={0.3} width={FIELD_W - 0.6} height={FIELD_H - 0.6} fill="none" stroke="#ffffff88" strokeWidth={0.4} />
-      <line x1={FIELD_W / 2} y1={0} x2={FIELD_W / 2} y2={FIELD_H} stroke="#ffffff88" strokeWidth={0.4} />
+    <svg viewBox={`${x0} ${y0} ${w} ${h}`} className="w-full shrink-0 rounded-2xl" role="img" aria-label="Układ zawodników w chwili decyzji">
+      <PitchDefs /><Pitch />
       {reveal && rated.map((r) => {
         const a = agents.find((x) => x.id === r.id)!;
         const col = r.kept ? C.ok : C.bad;
@@ -36,14 +36,11 @@ export function Board({ world, rated, best, reveal, onPick, picked, hideRivals }
         return (
           <g key={a.id} onClick={tappable ? () => onPick(a.id) : undefined} style={{ cursor: tappable ? "pointer" : "default" }}>
             {tappable && <circle cx={a.pos.x} cy={a.pos.y} r={4.2} fill="transparent" />}
-            {isBest && <circle cx={a.pos.x} cy={a.pos.y} r={3.6} fill="none" stroke="#fff" strokeWidth={0.6} />}
-            {picked === a.id && <circle cx={a.pos.x} cy={a.pos.y} r={3.1} fill="none" stroke="#ffd23f" strokeWidth={0.7} />}
-            <circle cx={a.pos.x} cy={a.pos.y} r={a.id === "P" ? 2.1 : 1.7} fill={fill} stroke="#fff" strokeWidth={0.35} />
-            {(mate || a.id === "P") && <text x={a.pos.x} y={a.pos.y + 0.8} fontSize={2.2} fontWeight={700} textAnchor="middle" fill="#fff" style={{ pointerEvents: "none" }}>{a.number}</text>}
+            <Marker x={a.pos.x} y={a.pos.y} fill={fill} num={mate || a.id === "P" ? a.number : undefined} r={a.id === "P" ? 2.1 : 1.8} ring={isBest ? "#fff" : picked === a.id ? "#ffd23f" : undefined} />
           </g>
         );
       })}
-      <circle cx={world.ball.pos.x} cy={world.ball.pos.y} r={0.9} fill="#fff" stroke="#111" strokeWidth={0.25} />
+      <BallMark x={world.ball.pos.x} y={world.ball.pos.y} />
     </svg>
   );
 }
