@@ -86,5 +86,5 @@ function parabolaCrossings(footY: Array<number | null>, from: number, to: number
 
 /** Niepewność wysokości (cm) wynikająca z jednej klatki na odbiciu lub lądowaniu: dh ≈ g·t/4·Δt. */
 export function heightErrorCm(flightS: number, fps: number): number {
-  return ((9.81 * flightS) / 4) * (1 / fps) * 100;
+  return ((9.80665 * flightS) / 4) * (1 / fps) * 100;
 }

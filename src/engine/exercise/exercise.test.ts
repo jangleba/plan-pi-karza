@@ -315,10 +315,15 @@ describe("historia, preferencje i progresja", () => {
     const ctx = { strain: "none" as const, deload: false };
     expect(suggestProgression(mk("all", "unknown"), "back-squat", ctx).options).not.toContain("raise");
     for (const c of [undefined, "partial", "stopped"] as const) expect(suggestProgression(mk(c, "total_kg"), "back-squat", ctx).options).not.toContain("raise");
-    const up = suggestProgression(mk("all", "total_kg"), "back-squat", ctx);
+    // V2: po jednym wykonaniu ciężar zostaje, po dwóch porównywalnych pada propozycja
+    expect(suggestProgression(mk("all", "total_kg"), "back-squat", ctx).options).not.toContain("raise");
+    const two = recordExerciseOutcome(mk("all", "total_kg"), { sessionId: "b", exerciseId: "back-squat", variantVersion: 1, date: "e", planned: null, performed: { kg: 100 }, loadConvention: "total_kg", completion: "all", source: "plan" });
+    const up = suggestProgression(two, "back-squat", ctx);
     expect(up.axis).toBe("load");
     expect(up.options).toEqual(expect.arrayContaining(["raise", "stay", "lower", "swap", "skip"]));
-    expect(suggestProgression(mk("all", "total_kg"), "back-squat", { strain: "none", deload: true }).options).not.toContain("raise");
+    expect(suggestProgression(two, "back-squat", { strain: "none", deload: true }).options).not.toContain("raise");
+    const diff = recordExerciseOutcome(mk("all", "total_kg"), { sessionId: "b", exerciseId: "back-squat", variantVersion: 1, date: "e", planned: null, performed: { kg: 105 }, loadConvention: "total_kg", completion: "all", source: "plan" });
+    expect(suggestProgression(diff, "back-squat", ctx).options).not.toContain("raise"); // różny ciężar = niewspółmierne wykonania
   });
   it("kompetencja z potwierdzonego wykonania w aplikacji pochodzi z `grants`", () => {
     const st = recordExerciseOutcome(emptyState(), { sessionId: "a", exerciseId: "box-jump", variantVersion: 1, date: "d", planned: null, loadConvention: "bodyweight", completion: "all", source: "plan" });
@@ -362,15 +367,16 @@ describe("cele, sezon, zmęczenie i sprzęt", () => {
       expect(allItems(s).length).toBeGreaterThanOrEqual(t.blocks.reduce((a, b) => a + b.items.length, 0));
     }
   });
-  it("hipertrofia: 7–12 powtórzeń; do upadku tylko bezpieczne ćwiczenia i tylko dorośli; 16–17 lat zapas powtórzeń", () => {
+  it("hipertrofia: 7–12 powtórzeń; nigdy do upadku (V2: bez 0 RIR); doświadczeni dorośli 1–2 RIR, 16–17 lat 3–4", () => {
     const hyp = GOAL_TEMPLATES.find((t) => t.id === "hyp-lower")!;
     const adult = allItems(generateSession(fullCtx({ age: 25 }), hyp, { date: "d", deload: false }));
     const young = allItems(generateSession(fullCtx({ age: 16 }), hyp, { date: "d", deload: false }));
     const strengthHyp = (xs: typeof adult) => xs.filter((i) => i.rx.type === "strength" && i.rx.repsRange);
     expect(strengthHyp(adult).length).toBeGreaterThan(3);
     for (const i of strengthHyp(adult)) { expect(formatRx(i.rx)).toMatch(/7–12/); if (i.rx.type === "strength" && i.rx.lastSetToFailure) expect(VARIANTS[i.variantId]!.failureSafe).toBe(true); }
-    expect(strengthHyp(adult).some((i) => i.rx.type === "strength" && i.rx.lastSetToFailure)).toBe(true);
-    for (const i of strengthHyp(young)) { expect(i.rx.type === "strength" && i.rx.lastSetToFailure).toBeFalsy(); expect(i.rx.type === "strength" && i.rx.rir).toBe(2); }
+    expect(strengthHyp(adult).some((i) => i.rx.type === "strength" && i.rx.lastSetToFailure)).toBe(false);
+    for (const i of strengthHyp(adult)) expect(i.rx.type === "strength" && i.rx.rir).toBe(1);
+    for (const i of strengthHyp(young)) { expect(i.rx.type === "strength" && i.rx.lastSetToFailure).toBeFalsy(); expect(i.rx.type === "strength" && i.rx.rir).toBe(3); }
     // sztanga z plecami / ławki bez asekuracji nigdy nie jest „do upadku”
     for (const id of ["research-barbell-hip-thrust", "back-squat", "bench-press", "hang-power-clean", "kb-swing"]) expect(VARIANTS[id]!.failureSafe).toBeFalsy();
   });

@@ -131,3 +131,10 @@ it("Mój sprzęt: można wyczyścić zaznaczony sprzęt i przywrócić zmienione
   await click("Wyczyść zaznaczony sprzęt");
   expect(loadExerciseState().declared.equipment).toEqual([]);
 });
+
+it("V2 T03: zgłoszony nowy ból blokuje sesję w interfejsie i nie pokazuje ćwiczeń", async () => {
+  await act(async () => root.render(createElement(SessionSheet, { day, checkIn: { ...checkIn, symptom: "pain" as const }, checkedIn: true, weekInCycle: 3, level: "beginner", position: "pomocnik", hasGym: true, equipment: ["gym", "bodyweight"], age: 19, onClose: () => {} })));
+  expect(document.body.textContent).toContain("dziś nie trenuj");
+  expect(document.body.textContent).not.toContain("Back Squat");
+  expect(document.body.querySelector('[aria-label^="Zmień:"]')).toBeNull();
+});

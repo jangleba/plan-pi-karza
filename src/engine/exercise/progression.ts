@@ -3,6 +3,7 @@ import type { Strain } from "../adapt";
 import type { ExerciseState } from "./history";
 import { adjustForSets } from "./setlog";
 import { VARIANTS } from "./variants";
+import { rnum } from "../policy/rules";
 
 export type Axis = "load" | "reps" | "hold_time" | "contacts" | "distance" | "entry_speed" | "none";
 export interface ProgressionSuggestion { axis: Axis; textPl: string; options: Choice[]; kg?: Suggestion }
@@ -25,6 +26,11 @@ export function suggestProgression(state: ExerciseState, variantId: string, ctx:
   if (axis === "load") {
     if (last.loadConvention === "unknown" || !last.performed?.kg)
       return { axis, textPl: "Nie wiemy, jak zapisano ciężar (łącznie, na hantel, dodatkowo do masy ciała). Ustal to, zanim zaproponujemy zmianę – ciężar zostaje.", options: OPTIONS_STAY };
+    // V2 (P): zwiększenie dopiero po dwóch porównywalnych wykonaniach (ten sam ciężar, potwierdzone wszystkie powtórzenia); brak danych: ciężar zostaje
+    const same = [...state.events].reverse().filter((e) => e.exerciseId === variantId && e.variantVersion === (v?.version ?? 1)).slice(0, rnum("strength.progression", "comparableSessions"));
+    const comparable = same.length >= rnum("strength.progression", "comparableSessions") && same.every((e) => e.completion === "all" && e.performed?.kg === last.performed?.kg);
+    if (!comparable && completion === "all" && !ctx.deload && ctx.strain === "none")
+      return { axis, textPl: "Ciężar zostaje: potrzebne jeszcze jedno porównywalne wykonanie z potwierdzonymi powtórzeniami.", options: OPTIONS_STAY };
     const raw = suggestNext(variantId, last.performed.kg, ctx.strain, ctx.deload, completion);
     const kg = raw && last.performed.setLog ? adjustForSets(raw, last.performed.setLog, { plannedReps: last.planned && last.planned.type === "strength" ? last.planned.reps : 1, lastSetToFailure: last.planned?.type === "strength" && last.planned.lastSetToFailure, topReps: last.planned?.type === "strength" ? last.planned.repsRange?.[1] : undefined }) : raw;
     return { axis, textPl: kg?.text ?? "Ciężar bez zmian.", options: kg?.options ?? OPTIONS_STAY, ...(kg ? { kg } : {}) };

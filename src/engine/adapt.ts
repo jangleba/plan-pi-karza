@@ -10,6 +10,8 @@ export interface CheckIn {
   feeling: 1 | 2 | 3;
   /** „Dziś mniej" / brak czasu */
   less: boolean;
+  /** Nowy ból lub uraz („pain”) albo objawy alarmowe („severe”): blokada rekomendacji treningu na dziś. Brak pola = nie zgłoszono. */
+  symptom?: "none" | "pain" | "severe";
 }
 
 export const DEFAULT_CHECK_IN: CheckIn = { recovery: 3, feeling: 3, less: false };
@@ -27,6 +29,7 @@ export function normalizeCheckIn(raw: unknown): CheckIn {
     recovery: level(r.recovery) ?? level(r.sleep) ?? DEFAULT_CHECK_IN.recovery,
     feeling: level(r.feeling) ?? DEFAULT_CHECK_IN.feeling,
     less: r.less === true,
+    ...(r.symptom === "pain" || r.symptom === "severe" ? { symptom: r.symptom } : {}),
   };
 }
 

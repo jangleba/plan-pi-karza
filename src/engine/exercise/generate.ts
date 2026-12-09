@@ -121,7 +121,7 @@ export function generateSession(ctx: AthleteContext, template: SessionTemplate, 
       const same = pick.v.id === item.exerciseId;
       const young = ctx.age < 18;
       const hypRx = item.hyp && pick.v.allowedPrescriptionTypes[0] === "strength";
-      const rx0 = hypRx ? prescribe(pick.v, slot.role, phase, { hyp: true, young, sets: item.sets }) : same ? rxFromItem(item, pick.v) : prescribe(pick.v, slot.role, phase, { young });
+      const rx0 = hypRx ? prescribe(pick.v, slot.role, phase, { hyp: true, young, beginner: ctx.level === "beginner", sets: item.sets }) : same ? rxFromItem(item, pick.v) : prescribe(pick.v, slot.role, phase, { young, beginner: ctx.level === "beginner" });
       const rx = tuneSprint(rx0, { level: ctx.level, age: ctx.age, mdPhase: ctx.mdPhase });
       const selId = `sel:${itemId}`;
       selections[selId] = { id: selId, itemId, slotId: slot.id, variantId: pick.v.id, code: pick.code, reasonPl: pick.reasonPl, rejected: elig.rejected.map((r) => ({ variantId: r.variantId, code: r.code })), policyVersion: POLICY_VERSION, seed: ctx.seed };

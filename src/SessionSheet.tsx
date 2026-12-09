@@ -17,6 +17,8 @@ import { Group, ListRow } from "./ui";
 import { CueTrainer } from "./CueTrainer";
 import { SignalTrainer } from "./SignalTrainer";
 import { WarmupTimer } from "./WarmupTimer";
+import { REASON_CODES, decideDay } from "./engine/policy";
+import { enforceDecision } from "./engine/policy/enforce";
 import { RUN_COOLDOWN, RUN_WARMUP, warmupTotalMin } from "./engine/warmup";
 import type { RunAlt } from "./engine/exercise/running";
 import { GearPicker } from "./GearPicker";
@@ -109,13 +111,15 @@ export function SessionSheet({
   const [sprintGallery, setSprintGallery] = useState(false);
   const [sprintSaved, setSprintSaved] = useState(false);
   const checkKey = JSON.stringify(checkIn);
+  /** Decyzja dnia: bezpieczeństwo, okno meczowe, klub i brak check-inu. Działa także dla planu ręcznie zmienionego (stosowana po odtworzeniu zmian). */
+  const decision = useMemo(() => decideDay({ phase: day.phase, checkedIn, isClub: day.isClub, symptom: checkIn.symptom }), [day.phase, checkedIn, day.isClub, checkIn.symptom]);
   const plan = useMemo(() => {
     if (!found) return null;
     const base = generateSession(ctx, found.template, { date: day.date, deload: found.deload });
     const adaptedPlan = adaptPlanned(base, checkIn, found.deload, ctx, found.template.phase === "intensity" ? "intensity" : "volume");
-    return replayOps(adaptedPlan, ops, ctx).session;
+    return enforceDecision(replayOps(adaptedPlan, ops, ctx).session, decision);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ctx, planKey, day.date, checkKey, ops]);
+  }, [ctx, planKey, day.date, checkKey, ops, decision]);
   const adapted = found && plan ? { name: sessionName(found.template.id, found.template.name).en, sub: sessionName(found.template.id, found.template.name).pl, blocks: toBlocks(plan), notes: plan.notes } : null;
 
   /** Zastosowanie zmiany: ten sam walidator co w podglądzie; operacje zapisujemy, więc plan odtwarza się po zmianie danych. */
@@ -292,10 +296,16 @@ export function SessionSheet({
         {!club && suggestRest && restChoice === "rest" && (
           <p className="mt-3 text-sm text-muted">Zamieniono na regenerację. <button onClick={() => setRestChoice("train")} className="underline">Wróć do sesji</button></p>
         )}
-        {!club && !checkedIn && (s?.kind === "strength" || s?.kind === "sprint" || s?.kind === "run") && (
-          <p className="mt-3 mb-3 rounded-xl border border-hairline bg-canvas px-3 py-2 text-sm text-muted">Zrób check-in na Starcie, a dopasujemy trening.</p>
-        )}
-        {club ? (
+        {decision.status !== "blocked" && decision.reasonCodes.filter((c) => c !== "SAFETY_STOP").slice(0, 2).map((c) => (
+          <p key={c} className="mt-3 rounded-xl border border-hairline bg-canvas px-3 py-2 text-sm text-muted">{REASON_CODES[c].pl}</p>
+        ))}
+        {decision.status === "blocked" ? (
+          <div className="min-h-[34vh]" role="alert">
+            <p className="mt-3 rounded-2xl bg-canvas p-4 text-[15px] leading-snug">{decision.messagePl}</p>
+            <p className="mt-3 text-sm text-muted">{REASON_CODES.SAFETY_STOP.pl} Zmień odpowiedź w check-inie na Starcie, gdy objawy miną.</p>
+            <button onClick={onClose} className="mt-6 w-full rounded-2xl bw-grad py-4 text-base font-medium">Zamknij</button>
+          </div>
+        ) : club ? (
           <div className="min-h-[34vh]">
             <p className="mt-3 text-[15px] leading-snug">Ten trening prowadzi trener klubu.</p>
             <p className="mt-2 text-sm text-muted">Planuję najwyżej dwa treningi dziennie: klubowy i jeden indywidualny.</p>
