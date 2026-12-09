@@ -21,6 +21,20 @@ beforeEach(() => { window.localStorage.clear(); host = document.createElement("d
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); });
 const buttons = () => [...document.body.querySelectorAll("button")];
 const click = async (text: string) => { const b = buttons().find((x) => x.textContent?.includes(text)); expect(b, text).toBeTruthy(); await act(async () => b!.click()); };
+/** Otwiera „Zmień” kolejnych ćwiczeń, aż pojawi się „Umiem to ćwiczenie” (etykiety „do potwierdzenia” już nie ma), i potwierdza. */
+const confirmSkill = async () => {
+  const n = document.body.querySelectorAll('[aria-label^="Zmień:"]').length;
+  for (let i = 0; i < n; i++) {
+    const b = document.body.querySelectorAll('[aria-label^="Zmień:"]')[i] as HTMLButtonElement | undefined;
+    if (!b) break;
+    await act(async () => b.click());
+    const ok = buttons().find((x) => x.textContent?.includes("Umiem to ćwiczenie"));
+    if (ok) { await act(async () => ok.click()); return true; }
+    const close = buttons().find((x) => /Zamknij|Anuluj|Wróć/.test(x.textContent ?? ""));
+    if (close) await act(async () => close.click());
+  }
+  return false;
+};
 const render = () => act(async () => root.render(createElement(SessionSheet, { day, checkIn, checkedIn: true, weekInCycle: 3, level: "beginner", position: "pomocnik", hasGym: true, equipment: ["gym", "bodyweight"], age: 19, onClose: () => {} })));
 
 it("sesja siłowa jest pełna: nic nie odpada z powodu umiejętności ani nadzoru, są tylko dopiski; potwierdzenie przy ćwiczeniu zapisuje stan", async () => {
@@ -28,11 +42,8 @@ it("sesja siłowa jest pełna: nic nie odpada z powodu umiejętności ani nadzor
   const text = () => document.body.textContent ?? "";
   expect(text()).toContain("Hang Power Clean"); // pełna sesja trenera (dorosły)
   expect(text()).toContain("naucz się pod okiem trenera");
-  expect(text()).toContain("do potwierdzenia");
   expect(text()).not.toContain("Pominięte");
-  const soft = [...document.body.querySelectorAll('[aria-label^="Zmień:"]')].find((b) => b.closest("div")?.parentElement?.textContent?.includes("do potwierdzenia")) as HTMLButtonElement;
-  await act(async () => soft.click());
-  await click("Umiem to ćwiczenie");
+  expect(await confirmSkill()).toBe(true);
   const st = loadExerciseState();
   expect(Object.keys(st.competences).length).toBeGreaterThan(0);
   expect(Object.values(st.competences).every((c) => c.source === "self_assessed")).toBe(true);
@@ -71,10 +82,7 @@ it("cel „masa mięśniowa” poza sezonem daje szablon hipertrofii z ćwiczeni
 it("potwierdzenie umiejętności jest przy samym ćwiczeniu (Zmień), a sprzęt w profilu – bez banera „pokaż pełną sesję”", async () => {
   await render();
   expect(document.body.textContent).not.toContain("pokaż pełną sesję");
-  const soft = [...document.body.querySelectorAll('[aria-label^="Zmień:"]')].find((b) => b.closest("div")?.parentElement?.textContent?.includes("do potwierdzenia")) as HTMLButtonElement;
-  expect(soft).toBeTruthy();
-  await act(async () => soft.click());
-  await click("Umiem to ćwiczenie");
+  expect(await confirmSkill()).toBe(true);
   expect(Object.values(loadExerciseState().competences).some((c) => c.source === "self_assessed")).toBe(true);
   const { ProfileSheet } = await import("./ProfileSheet");
   await act(async () => root.unmount());
