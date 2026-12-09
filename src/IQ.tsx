@@ -7,6 +7,7 @@ import type { FeintKind } from "./engine/sim";
 import type { OptionResult, Recording, Situation, Variant, World } from "./engine/sim";
 import { addAttempt } from "./iq/attempts-store";
 import { Quiz, Board } from "./iq/Quiz";
+import { Tactics } from "./iq/Tactics";
 import { VisionSection } from "./vision/Vision";
 import { scoped } from "./lib/store";
 import { ResultSheet, type ResultBundle } from "./iq/ResultSheet";
@@ -37,6 +38,7 @@ export default function IQ({ position }: { position?: string }) {
   const posRef = useRef(position);
   posRef.current = position;
   const [quiz, setQuiz] = useState(false);
+  const [tactics, setTactics] = useState(false);
   const [learn, setLearnState] = useState(() => { try { return scoped.getItem("iqLearn") === "1"; } catch { return false; } });
   const learnRef = useRef(learn);
   learnRef.current = learn;
@@ -533,10 +535,13 @@ export default function IQ({ position }: { position?: string }) {
   return (
     <main className="mx-auto max-w-md px-5 pb-32 pt-14">
       <LargeTitle kind="iq" title="IQ" sub={SITUATIONS.find((x) => x.id === situation)!.title} />
-      <button onClick={() => setQuiz(true)} className="mb-3 flex w-full items-center justify-between rounded-2xl bg-card px-4 py-3 text-left shadow-[0_1px_2px_rgba(20,30,50,0.05)] ring-1 ring-black/[0.04] active:scale-[0.99]">
-        <span><span className="block text-[15px] font-semibold">Szybki quiz</span><span className="block text-xs text-muted">5 pytań po 10 s, bez grania</span></span>
-        <span className="text-lg text-muted" aria-hidden="true">›</span>
-      </button>
+      <div className="mb-3 grid grid-cols-2 gap-3">
+        {([["Szybki quiz", "5 pytań, 10 s każde", () => setQuiz(true)], ["Tablica", "Przesuwaj zawodników", () => setTactics(true)]] as const).map(([t, sub, fn]) => (
+          <button key={t} onClick={fn} className="rounded-2xl bg-card px-4 py-3 text-left shadow-[0_1px_2px_rgba(20,30,50,0.05)] ring-1 ring-black/[0.04] active:scale-[0.99]">
+            <span className="block text-[15px] font-semibold">{t}</span><span className="block text-xs text-muted">{sub}</span>
+          </button>
+        ))}
+      </div>
       <div ref={card} className={land ? "z-[60] overflow-hidden bg-black" : "relative overflow-hidden rounded-3xl border border-hairline bg-hairline shadow-sm"}
         style={land ? overlayStyle(rot, vp.w, vp.h) : undefined}>
         <div ref={mount} className={land ? "h-full w-full" : "h-[58vh] min-h-[340px] w-full"} />
@@ -579,9 +584,11 @@ export default function IQ({ position }: { position?: string }) {
                 <span>Sytuacja</span>
                 <span className="rounded-full bg-hairline/70 px-2 py-0.5 normal-case tracking-normal">Próba {attempt.current + 1} · {situation === "press" ? VARIANTS[variant]!.title : SITUATIONS.find((x) => x.id === situation)!.title}</span>
               </div>
-              <p className="mt-1 text-[15px] leading-snug text-ink">{introText(situation, role, myLook.number, VARIANTS[variant]!.defence)}</p>
-              <p className="mt-2 text-[15px] leading-snug text-ink">{situation === "press" ? "Wyjdź z pressingu. Strata = kontra 3 na 2 – wtedy to Ty ją gasisz." : situation === "counter" ? "Wykorzystaj przestrzeń, zanim rywal się cofnie. Strata = kontra rywala – wtedy to Ty ją gasisz." : situation === "keeper" ? "Rozegraj piłkę spod własnej bramki. Strata tuż przy bramce to najgroźniejsza sytuacja." : "Zdecyduj: podanie w bieg, drybling albo strzał. Strata przy linii bocznej to kontra rywala."}</p>
-              <p className="mt-2 text-xs text-muted">Joystick: zawodnik biegnie tam, dokąd go prowadzisz. Podanie: dotknij dowolnego kolegi (też bramkarza lub tego za plecami) albo zwróć się do niego i dotknij „Podaj”. Strzał i dośrodkowanie możesz zrobić z każdego miejsca. „Zwód” mija rywala przed Tobą (kierunek: joystick), „Obrót” – rywala z bliska z każdej strony. Gra otworzy się w poziomie na pełnym ekranie.</p>
+              <p className="mt-2 text-[17px] font-semibold leading-snug text-ink">{situation === "press" ? "Wyjdź z pressingu: podaj do wolnego kolegi." : situation === "counter" ? "Kontra: wykorzystaj wolną przestrzeń." : situation === "keeper" ? "Rozegraj piłkę spod własnej bramki." : "Podanie w bieg, drybling albo strzał."}</p>
+              <p className="mt-1 text-sm text-muted">Twój numer: {myLook.number}. Strata piłki = kontra rywala.</p>
+              <details className="mt-2 text-sm text-muted"><summary className="cursor-pointer py-1 text-accent">Jak sterować?</summary>
+                <p className="mt-1">Joystick: biegasz. Dotknij kolegi, żeby podać. „Zwód” mija rywala przed Tobą, „Obrót” rywala z bliska. Strzał i dośrodkowanie z każdego miejsca. Gra otwiera się w poziomie na pełnym ekranie.</p>
+              </details>
               {fallback && <p className="mt-2 text-xs text-muted">Uproszczone postacie (nie udało się wczytać modeli).</p>}
               <label className="mt-3 flex items-center justify-between rounded-2xl bg-canvas px-3 py-2.5 text-sm">
                 <span><span className="block font-medium">Tryb nauki</span><span className="block text-xs text-muted">Czas zwalnia, dopóki masz piłkę, a przed startem widzisz, kto jest wolny.</span></span>
@@ -590,7 +597,7 @@ export default function IQ({ position }: { position?: string }) {
               {learn && board && board.rated.length > 0 && (
                 <div className="mt-3">
                   <Board world={board.world} rated={board.rated} best={board.rated.find((r) => r.kept)?.id ?? ""} reveal picked={null} onPick={() => {}} />
-                  <p className="mt-2 text-xs text-muted">Zielone – piłka zostaje u nas, czerwone przerywane – przecięte; biały obrys to najlepsza opcja. W grze zagraj do wolnego kolegi, zanim pressing się zamknie.</p>
+                  <p className="mt-2 text-xs text-muted">Zielone: podanie dojdzie. Czerwone przerywane: przecięte. Biały obrys: najlepsza opcja.</p>
                 </div>
               )}
               <button onClick={() => { setP("play"); enterLand(); }} className="bw-grad mt-4 w-full rounded-2xl py-3.5 text-base font-medium">Graj</button>
@@ -600,6 +607,7 @@ export default function IQ({ position }: { position?: string }) {
         )}
       </div>
 
+      {tactics && <Tactics position={position} onClose={() => setTactics(false)} />}
       {quiz && <Quiz position={position} onClose={() => setQuiz(false)} />}
       <VisionSection />
       {editor && <LookEditor initial={myLook} onSave={(l) => { setMyLook(l); setEditor(false); }} onClose={() => setEditor(false)} />}
