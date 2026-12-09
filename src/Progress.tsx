@@ -7,6 +7,8 @@ import { LargeTitle } from "./ui";
 import { SITUATIONS, VARIANTS, attemptStats, createScenario, summarizeQuiz } from "./engine/sim";
 import { loadQuiz } from "./iq/quiz-store";
 import { loadVision } from "./vision/store";
+import { loadSignals } from "./lib/signalStore";
+import { summarizeSignals } from "./engine/signals";
 import { summarizeVision, VISION_INFO } from "./engine/vision";
 import { loadAttempts } from "./iq/attempts-store";
 import { TREND_HEX } from "./progress/trend";
@@ -111,7 +113,8 @@ export function Progress({ profile, refreshKey }: { profile: Profile; refreshKey
   const quizRounds = useMemo(loadQuiz, [refreshKey]);
   const quiz = useMemo(() => summarizeQuiz(quizRounds), [quizRounds]);
   const vision = useMemo(() => summarizeVision(loadVision()), [refreshKey]);
-  const empty = events.length === 0 && attempts.length === 0 && quizRounds.length === 0 && vision.length === 0;
+  const sig = useMemo(() => summarizeSignals(loadSignals()), [refreshKey]);
+  const empty = events.length === 0 && attempts.length === 0 && quizRounds.length === 0 && vision.length === 0 && !sig;
   const legend: Array<[string, string]> = [[TREND_HEX.green, "postęp"], [TREND_HEX.orange, "lekki spadek"], [TREND_HEX.red, "regres"]];
 
   return (
@@ -275,6 +278,18 @@ export function Progress({ profile, refreshKey }: { profile: Profile; refreshKey
                 <div className="text-right"><div className="text-[17px] font-semibold tabular-nums">{v.kind === "schulte" ? v.best.score.toFixed(1) : v.best.score}<span className="text-xs font-normal text-muted"> {VISION_INFO[v.kind].unit}</span></div><div className="text-xs text-muted">rekord</div></div>
               </div>
             ))}
+          </section>
+        </>
+      )}
+
+      {sig && (
+        <>
+          {label("Sygnały reakcji")}
+          <section className={`${card} px-5 py-4`}>
+            <div className="flex items-end justify-between">
+              <div><div className="text-[34px] font-semibold leading-none tabular-nums">{sig.accuracyPct !== null ? `${sig.accuracyPct}%` : "–"}</div><div className="mt-1 text-xs text-muted">poprawnych reakcji z piłką</div></div>
+              <div className="text-right"><div className="text-[22px] font-semibold leading-none tabular-nums">{sig.sessions}</div><div className="mt-1 text-xs text-muted">sesji · {sig.cues} sygnałów</div></div>
+            </div>
           </section>
         </>
       )}

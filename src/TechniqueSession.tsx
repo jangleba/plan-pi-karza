@@ -3,6 +3,7 @@ import { DrillPreview } from "./drill/DrillPreview";
 import { DrillFull } from "./drill/DrillFull";
 import { HalfPitchView } from "./HalfPitch";
 import { Sheet } from "./Sheet";
+import { SignalTrainer } from "./SignalTrainer";
 import { buildTechnicalSession, normalizeTechnicalSettings } from "./engine/technical/planner";
 import { TECHNICAL_FAMILIES } from "./engine/technical/catalog";
 import { FOCUS_LABEL, MODE_LABEL, POSITION_ROLES, ROLE_LABEL } from "./engine/technical/types";
@@ -25,6 +26,7 @@ export function TechniqueSession({ day, checkIn, position, age, onInvite }: { da
   const [full, setFull] = useState<Drill | null>(null);
   const [report, setReport] = useState<TechnicalExercise | null>(null);
   const [notice, setNotice] = useState("");
+  const [signals, setSignals] = useState(false);
   const request = useMemo<TechnicalRequest>(() => ({ position, age, date: day.date, phase: day.phase, checkIn,
     light: day.session?.variant === "light", settings, history, routes }), [position, age, day.date, day.phase, day.session?.variant, checkIn, settings, history, routes]);
   const plan = useMemo(() => buildTechnicalSession(request), [request]);
@@ -64,6 +66,7 @@ export function TechniqueSession({ day, checkIn, position, age, onInvite }: { da
           <DrillPreview drill={e.drill} onOpen={() => setFull(e.drill)} />
           <div className="grid grid-cols-2 gap-2"><button onClick={() => setHalf(e.drill)} className="rounded-xl bg-canvas py-2.5 text-xs font-medium text-accent">Połowa boiska</button><button onClick={() => onInvite(e.drill)} className="rounded-xl bg-canvas py-2.5 text-xs font-medium text-accent">Zaproś partnera</button></div>
           <p className="text-xs text-muted">{e.drill.dose} · przygotowanie układu {e.dose.setupS} s</p>
+          <button onClick={() => setSignals(true)} className="w-full rounded-xl bg-canvas py-2.5 text-xs font-medium text-accent">Ze sygnałem: piłka + kolor lub kierunek</button>
           <div className="rounded-xl bg-canvas p-3"><p className="text-xs font-semibold">Udana próba</p><p className="mt-1 text-sm">{e.success}</p></div>
           <ul className="list-disc space-y-1 pl-4 text-sm text-ink/85">{e.drill.points.map((p) => <li key={p}>{p}</li>)}</ul>
           <p className="text-xs text-muted">Poziom warunku {e.stage + 1}/3 · {e.stageReason}</p>
@@ -87,6 +90,7 @@ export function TechniqueSession({ day, checkIn, position, age, onInvite }: { da
       <label className="col-span-2 text-xs text-muted">Partnerzy obecni dzisiaj<select className={input} value={draft.resources.partners} onChange={(e) => setDraft({ ...draft, resources: { ...draft.resources, partners: Number(e.target.value) } })}><option value="0">Trenuję samodzielnie</option><option value="1">1 osoba</option><option value="2">2 osoby lub więcej</option></select></label>
       {(["goal", "wall", "rebounder"] as const).map((k) => <label key={k} className="col-span-2 flex items-center justify-between rounded-xl bg-canvas px-3 py-3 text-sm">{k === "goal" ? "Bramka" : k === "wall" ? "Ściana do podań" : "Rebounder"}<input type="checkbox" checked={draft.resources[k]} onChange={(e) => setDraft({ ...draft, resources: { ...draft.resources, [k]: e.target.checked } })} /></label>)}
     </div><button onClick={saveSettings} className="bw-grad mt-5 w-full rounded-2xl py-3.5 text-base font-medium">Dobierz sesję</button></Sheet>}
+    {signals && <SignalTrainer title="Technika ze sygnałem" defaultDual onClose={() => setSignals(false)} />}
     {full && <DrillFull drill={full} drills={plan.exercises.map((x) => x.drill)} groupTitle="Technika z piłką" onSelect={setFull} onClose={() => setFull(null)} onHalf={() => { setHalf(full); setFull(null); }} onInvite={() => { const d = full; setFull(null); onInvite(d); }} />}
     {half && <Sheet title={half.title} onClose={() => setHalf(null)}><HalfPitchView drill={half} /></Sheet>}
     {report && <ResultForm key={`${plan.id}:${report.progressionKey}`} exercise={report} onClose={() => setReport(null)} onSave={(a, s, d) => saveResult(report, a, s, d)} />}

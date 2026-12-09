@@ -15,6 +15,7 @@ import { DrawTool } from "./tools/Draw";
 import { StimuliTool } from "./tools/Stimuli";
 import { Group, ListRow } from "./ui";
 import { CueTrainer } from "./CueTrainer";
+import { SignalTrainer } from "./SignalTrainer";
 import { GearPicker } from "./GearPicker";
 import { CameraCapture, type Recording } from "./CameraCapture";
 import { SprintMeasure } from "./SprintAnalyzer";
@@ -38,6 +39,7 @@ export function SessionSheet({
   day, checkIn, checkedIn, weekInCycle, level, position, hasGym, equipment, season, goal, goal2, inviterName, age, onSkipDay, onClose,
 }: { equipment?: Equipment[]; season?: Season; goal?: SeasonGoal; goal2?: SeasonGoal; day: DayPlan; checkIn: CheckIn; checkedIn: boolean; weekInCycle: number; level: Level; position?: Position; hasGym: boolean; inviterName?: string; age?: number; onSkipDay?: () => void; onClose: () => void }) {
   const [mas, setMas] = useState<Mas | null>(loadMas);
+  const [warmSignals, setWarmSignals] = useState(false);
   const [running, setRunning] = useState(false);
   const [log, setLog] = useState(loadLog);
   const [weights, setWeights] = useState<Record<string, string>>({});
@@ -348,6 +350,8 @@ export function SessionSheet({
             <div className="mt-4 rounded-2xl bg-canvas p-3 text-sm">
               <div className="text-xs text-muted">Rozgrzewka</div>
               <div>{run.warmup}</div>
+              <button onClick={() => setWarmSignals(true)} className="mt-2 text-xs font-medium text-accent">Dodaj 2 min gry reakcyjnej</button>
+              {warmSignals && <SignalTrainer title="Gra reakcyjna" onClose={() => setWarmSignals(false)} />}
             </div>
             {run.blocks.map((b) => (
               <div key={b.label} className="mt-3 rounded-2xl bg-canvas p-3 text-sm">
