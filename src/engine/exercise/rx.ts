@@ -107,3 +107,17 @@ export function rxNote(rx: Rx): string | undefined {
   if (rx.type !== "strength" || !rx.repsRange) return undefined;
   return rx.lastSetToFailure ? "blisko upadku; ostatnia seria do upadku" : `${rx.rir ?? 1}–${(rx.rir ?? 1) + 1} powt. w zapasie`;
 }
+
+/**
+ * Objętość i dystans sprintu dostosowane do zawodnika i dnia: początkujący mają mniej powtórzeń, poniżej 18 lat sprint do 30 m i maks. 4 serie,
+ * a w MD-3 maksymalny sprint tylko do 20 m. Dawki to polityka produktu, do przeglądu trenera.
+ */
+export function tuneSprint(rx: Rx, o: { level: string; age: number; mdPhase?: string }): Rx {
+  if (rx.type !== "sprint") return rx;
+  let { sets, workM } = rx;
+  if (o.level === "beginner") sets = Math.max(2, Math.round(sets * 0.7));
+  if (o.age < 18) { sets = Math.min(sets, 4); workM = Math.min(workM, 30); }
+  if (o.mdPhase === "MD-3") workM = Math.min(workM, 20);
+  if (sets === rx.sets && workM === rx.workM) return rx;
+  return { ...rx, sets, workM, ...(workM !== rx.workM || rx.text ? { text: `${workM} m` } : {}) };
+}

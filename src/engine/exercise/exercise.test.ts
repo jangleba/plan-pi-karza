@@ -16,7 +16,7 @@ import { SWAPS, validateSwaps } from "./swaps";
 import { LEGACY_VARIANTS, PUBLISHED_RESEARCH, VARIANTS } from "./variants";
 import { validateSessionAndWeek } from "./week";
 import { GEAR } from "./gear";
-import { GOAL_TEMPLATES, pickStrengthTemplate, withWarmup } from "./templates";
+import { GOAL_TEMPLATES, MATCH_ACTIVATION, pickStrengthTemplate, withWarmup } from "./templates";
 import { formatRx, prescribe } from "./rx";
 import type { AthleteContext, ExerciseVariant } from "./types";
 
@@ -486,6 +486,14 @@ describe("sesje biegowe: formaty z puli wydolnościowej", () => {
     expect([...formats].every((id) => ["research-mas-based-running-intervals", "research-extensive-tempo-run-intervals"].includes(id))).toBe(true);
     expect(formats.size).toBe(2); // rotacja formatu między blokami
   });
+  it("odmiany interwałów: 30/30 i małe gry z piłką zastępują blok, a w rozładowaniu są ignorowane", async () => {
+    const f = fullCtx({ season: "offseason", seed: "a" });
+    const std = await run(f, "volume");
+    if (std.variantId !== "research-mas-based-running-intervals" && std.variantId !== "research-extensive-tempo-run-intervals") return;
+    expect((await run(f, "volume", { alt: "30_30" })).title).toBe("Interwały 30/30");
+    expect((await run(f, "volume", { alt: "ball" })).title).toBe("Małe gry z piłką");
+    expect((await run(f, "deload", { alt: "ball" })).title).not.toBe("Małe gry z piłką");
+  });
   it("intensywność: 15/15 lub powtarzane sprinty, a RSA tylko poza sezonem i nigdy MD-2/MD-3", async () => {
     const seeds = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"];
     const rsa = async (extra: Partial<AthleteContext>) => (await Promise.all(seeds.map((seed) => run(fullCtx({ seed, ...extra }), "intensity")))).filter((r) => r.variantId === "research-repeated-straight-line-sprints").length;
@@ -636,5 +644,36 @@ describe("dawki zależą od roli ćwiczenia", () => {
     expect(ranges("db-row", "accessory", "volume")?.text).toContain("/ stronę");
     const lunge = Object.values(VARIANTS).find((v) => v.laterality === "unilateral" && v.family === "squat" && v.allowedPrescriptionTypes[0] === "strength");
     if (lunge) expect(formatRx(prescribe(lunge, "accessory", "volume"))).toContain("/ nogę");
+  });
+});
+
+describe("sprint: rozbieg, objętość wg zawodnika i dnia", () => {
+  const sprintA = () => withWarmup(TEMPLATES.find((t) => t.id === "sprint-a")!);
+  const c = (o: Partial<AthleteContext>) => ctx0({ strict: false, ...o });
+  const sprints = (s: ReturnType<typeof generateSession>) => allItems(s).filter((i) => i.rx.type === "sprint");
+  it("sesja sprintu ma blok rozbiegu narastającego po rozgrzewce", () => {
+    const t = sprintA();
+    expect(t.blocks[1]!.title).toBe("Rozbieg narastający");
+    expect(allItems(generateSession(c({ age: 20 }), t, { date: "d", deload: false })).some((i) => i.variantId.includes("progressive-build-up"))).toBe(true);
+  });
+  it("początkujący ma mniej powtórzeń, nieletni sprint do 30 m, MD-3 do 20 m", () => {
+    const t = TEMPLATES.find((x) => x.id === "sprint-b")!;
+    const adv = Math.max(...sprints(generateSession(c({ age: 20, level: "advanced" }), t, { date: "d", deload: false })).map((i) => i.rx.sets));
+    const beg = Math.max(...sprints(generateSession(c({ age: 20, level: "beginner" }), t, { date: "d", deload: false })).map((i) => i.rx.sets));
+    expect(beg).toBeLessThan(adv);
+    for (const i of sprints(generateSession(c({ age: 15 }), t, { date: "d", deload: false }))) expect(i.rx.type === "sprint" && i.rx.workM).toBeLessThanOrEqual(30);
+    const md3 = sprints(generateSession(c({ age: 20, mdPhase: "MD-3" }), t, { date: "d", deload: false }));
+    expect(md3.length).toBeGreaterThan(0);
+    for (const i of md3) expect(i.rx.type === "sprint" && i.rx.workM).toBeLessThanOrEqual(20);
+  });
+});
+
+describe("schłodzenie i rozgrzewka biegowa", () => {
+  it("sesje z withWarmup kończą się blokiem Cool-down; aktywacja meczowa nie", () => {
+    for (const id of ["strength-intensity", "sprint-a", "hyp-lower"]) {
+      const t = withWarmup(TEMPLATES.find((x) => x.id === id) ?? GOAL_TEMPLATES.find((x) => x.id === id)!);
+      expect(t.blocks[t.blocks.length - 1]!.title).toBe("Cool-down");
+    }
+    expect(withWarmup(MATCH_ACTIVATION).blocks.some((b) => b.title === "Cool-down")).toBe(false);
   });
 });

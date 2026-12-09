@@ -183,6 +183,18 @@ export const TEMPLATES: SessionTemplate[] = [
       { title: "Łuk", items: [it("curve-run", 4, "dłuższy łuk / stronę")] },
     ],
   },
+  {
+    id: "sprint-c",
+    name: "Sprint – starty na sygnał",
+    module: "sprint",
+    phase: "sprint",
+    blocks: [
+      { title: "Skipy – przejścia", items: [it("skip-przejscia", 2, "30 m")] },
+      { title: "Drille", items: [it("skip-a-b-d", 2, "30 m")] },
+      { title: "Starty na sygnał", items: [it("resisted-first-step", 3, "3 / stronę", { note: "start na sygnał: kolor lub dźwięk" }), it("sprint-30", 4, "15 m", { note: "start z różnych pozycji na sygnał" })] },
+      { title: "Reakcja i hamowanie", items: [it("cod-turnover", 3, "10 m / stronę", { note: "kierunek wskazuje sygnał, 80–90% prędkości" }), it("deceleration", 2, "10 m rozbiegu")] },
+    ],
+  },
 ];
 
 export type MesoPhase = "volume" | "intensity" | "deload";
@@ -195,15 +207,17 @@ export function mesoPhase(weekInCycle: number): MesoPhase {
 
 /**
  * Pozycja wpływa tylko na sprint: skrzydłowy i napastnik – więcej prędkości liniowej
- * (sprint-b), pozostali – przyspieszenie i zmiana kierunku (sprint-a); co drugi tydzień drugi wariant (tygodnie 2 i 4 cyklu).
+ * (sprint-b), pozostali – przyspieszenie i zmiana kierunku (sprint-a); co drugi tydzień drugi wariant (tydzień 2), a w 4. tygodniu cyklu starty na sygnał (sprint-c).
  * Siły (siłownia) pozycja NIE zmienia.
  */
 export function sprintTemplateFor(position: Position | undefined, weekInCycle: number): SessionTemplate | undefined {
   const a = TEMPLATES.find((x) => x.id === "sprint-a");
   const b = TEMPLATES.find((x) => x.id === "sprint-b");
+  const c = TEMPLATES.find((x) => x.id === "sprint-c");
   const speedFirst = position === "skrzydlowy" || position === "napastnik";
   const primary = speedFirst ? b : a;
   const other = speedFirst ? a : b;
+  if (((weekInCycle - 1) % 5 + 5) % 5 === 3 && c) return c; // 4. tydzień cyklu: starty na sygnał
   return weekInCycle % 2 === 0 ? other : primary;
 }
 

@@ -1,7 +1,7 @@
 import { LADDERS } from "../bodyweight";
 import type { Block, Item, SessionTemplate } from "../library";
 import { isHighRisk, qualify, type Qualification } from "./qualify";
-import { POLICY_VERSION, formatRx, prescribe, rxFromItem, rxNote } from "./rx";
+import { POLICY_VERSION, formatRx, prescribe, rxFromItem, rxNote, tuneSprint } from "./rx";
 import { SWAPS, swapsFrom } from "./swaps";
 import { VARIANTS } from "./variants";
 import type { AthleteContext, ExerciseVariant, GeneratedSession, Omitted, RxPhase, PlannedBlock, PlannedItem, Selection, Slot } from "./types";
@@ -121,7 +121,8 @@ export function generateSession(ctx: AthleteContext, template: SessionTemplate, 
       const same = pick.v.id === item.exerciseId;
       const young = ctx.age < 18;
       const hypRx = item.hyp && pick.v.allowedPrescriptionTypes[0] === "strength";
-      const rx = hypRx ? prescribe(pick.v, slot.role, phase, { hyp: true, young, sets: item.sets }) : same ? rxFromItem(item, pick.v) : prescribe(pick.v, slot.role, phase, { young });
+      const rx0 = hypRx ? prescribe(pick.v, slot.role, phase, { hyp: true, young, sets: item.sets }) : same ? rxFromItem(item, pick.v) : prescribe(pick.v, slot.role, phase, { young });
+      const rx = tuneSprint(rx0, { level: ctx.level, age: ctx.age, mdPhase: ctx.mdPhase });
       const selId = `sel:${itemId}`;
       selections[selId] = { id: selId, itemId, slotId: slot.id, variantId: pick.v.id, code: pick.code, reasonPl: pick.reasonPl, rejected: elig.rejected.map((r) => ({ variantId: r.variantId, code: r.code })), policyVersion: POLICY_VERSION, seed: ctx.seed };
       items.push({ itemId, slot, variantId: pick.v.id, variantVersion: pick.v.version, rx, ...(same && item.note ? { note: item.note } : {}), selectionId: selId, ...(elig.soft[pick.v.id] ? { soft: elig.soft[pick.v.id] } : {}) });
