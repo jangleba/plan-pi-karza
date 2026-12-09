@@ -185,7 +185,7 @@ export function toBlocks(session: GeneratedSession): Block[] {
   return session.blocks.map((b) => ({
     title: b.title,
     items: b.items.map((i): Item => ({
-      id: i.itemId, exerciseId: i.variantId, sets: i.rx.sets, reps: formatRx(i.rx), ...(i.soft?.length ? { needsConfirm: true, confirmNote: i.soft.includes("supervision") || (VARIANTS[i.variantId] && isHighRisk(VARIANTS[i.variantId]!)) ? "naucz się pod okiem trenera" : "do potwierdzenia" } : {}),
+      id: i.itemId, exerciseId: i.variantId, sets: i.rx.sets, reps: formatRx(i.rx), ...(i.soft?.length && (i.soft.includes("supervision") || (VARIANTS[i.variantId] && isHighRisk(VARIANTS[i.variantId]!))) ? { needsConfirm: true, confirmNote: "naucz się pod okiem trenera" } : {}),
       ...((i.note ?? rxNote(i.rx)) ? { note: (i.note ?? rxNote(i.rx))! } : {}),
       ...(b.title !== "Warm-up" && i.rx.sets > 1 && "restS" in i.rx && (i.rx.restS ?? 0) >= 45 ? { restS: i.rx.restS } : {}),
       ...(i.rx.type === "strength" && i.rx.load.pctRM ? { pctRM: i.rx.load.pctRM } : {}),

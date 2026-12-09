@@ -111,3 +111,13 @@ describe("drugi cel i samopoczucie na boisku", () => {
     expect(feelChange({ date: "a", now: ["slow", "duels"] }, { date: "b", now: ["duels", "stamina"] })).toEqual({ better: ["slow"], worse: ["stamina"] });
   });
 });
+
+import { planWeek as planWeekEase } from "./week";
+describe("klub + sesja indywidualna w jednym dniu", () => {
+  it("pełna sesja na dzień klubowy jest łagodzona do lekkiej z powodem", () => {
+    const w = planWeekEase({ weekStart: "2026-12-07", matches: ["2026-12-11"], clubDays: ["2026-12-07", "2026-12-09"], level: "advanced", limitedGymAccess: false, season: "inseason", goal: "strength", strengthYears: 3 });
+    const onClub = w.days.filter((d) => d.isClub && d.session && ["strength", "sprint", "run"].includes(d.session.kind));
+    expect(onClub.length).toBeGreaterThan(0);
+    for (const d of onClub) { expect(d.session!.variant).toBe("light"); expect(d.session!.reason).toContain("klubowy"); }
+  });
+});

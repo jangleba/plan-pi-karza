@@ -53,7 +53,7 @@ export interface ExerciseVariant {
 }
 
 /* ---------- recepty (rozłączna unia) ---------- */
-interface RxBase { sets: number; restS?: number; perSide?: boolean; /** Tekst pokazywany zawodnikowi; jeśli brak, powstaje z pól. */ text?: string }
+interface RxBase { sets: number; restS?: number; perSide?: boolean; /** „nogę” (dół ciała) albo „stronę” (góra, tułów). */ sideWord?: "nogę" | "stronę"; /** Tekst pokazywany zawodnikowi; jeśli brak, powstaje z pól. */ text?: string }
 export type Rx =
   | (RxBase & { type: "strength"; reps: number; load: { convention: LoadConvention; pctRM?: [number, number] }; tempo?: string; rir?: number; repsRange?: [number, number]; lastSetToFailure?: boolean })
   | (RxBase & { type: "isometric"; mode: "yielding" | "overcoming"; position: string; holdS: number; trials: number; effort: "submax" | "max" })

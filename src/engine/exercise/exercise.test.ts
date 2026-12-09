@@ -17,7 +17,7 @@ import { LEGACY_VARIANTS, PUBLISHED_RESEARCH, VARIANTS } from "./variants";
 import { validateSessionAndWeek } from "./week";
 import { GEAR } from "./gear";
 import { GOAL_TEMPLATES, pickStrengthTemplate, withWarmup } from "./templates";
-import { formatRx } from "./rx";
+import { formatRx, prescribe } from "./rx";
 import type { AthleteContext, ExerciseVariant } from "./types";
 
 const canon = (x: unknown): unknown => Array.isArray(x) ? x.map(canon) : x && typeof x === "object" ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, canon((x as Record<string, unknown>)[k])])) : x;
@@ -587,7 +587,7 @@ describe("domyślnie nic nie jest pomijane z powodu umiejętności ani nadzoru",
     expect(clean.soft).toContain("supervision");
     const blocks = toBlocks(s).flatMap((b) => b.items);
     expect(blocks.find((i) => i.exerciseId === "hang-power-clean")?.confirmNote).toBe("naucz się pod okiem trenera");
-    expect(blocks.find((i) => i.exerciseId === "facepull")?.confirmNote).toBe("do potwierdzenia");
+    expect(blocks.find((i) => i.exerciseId === "facepull")?.confirmNote).toBeUndefined(); // brak nadzoru: bez etykiety
   });
   it("brak sprzętu nadal zamienia na inne ćwiczenie tej funkcji, a sesja zostaje pełna", () => {
     const s = generateSession(free({ equipment: ["bodyweight"] }), intensity, { date: "d", deload: false });
@@ -616,5 +616,25 @@ describe("przerwa między seriami", () => {
     expect(warm.items.every((i) => i.restS === undefined)).toBe(true);
     const work = blocks.filter((b) => b.title !== "Warm-up").flatMap((b) => b.items);
     expect(work.some((i) => (i.restS ?? 0) >= 90)).toBe(true);
+  });
+});
+
+describe("dawki zależą od roli ćwiczenia", () => {
+  const ranges = (id: string, role: "main_stimulus" | "accessory", phase: "volume" | "intensity") => {
+    const rx = prescribe(VARIANTS[id]!, role, phase);
+    return rx.type === "strength" ? { r: rx.repsRange, sets: rx.sets, text: formatRx(rx) } : null;
+  };
+  it("izolacje 12–15, pomocnicze złożone 8–12, główne 5–8 (objętość) i 3–5 (intensywność)", () => {
+    expect(ranges("ext-dumbbell-lateral-raise", "accessory", "volume")?.r).toEqual([12, 15]);
+    expect(ranges("ext-dumbbell-biceps-curl", "accessory", "volume")?.r).toEqual([12, 15]);
+    expect(ranges("db-row", "accessory", "volume")?.r).toEqual([8, 12]);
+    expect(ranges("db-row", "accessory", "intensity")?.r).toEqual([6, 8]);
+    expect(ranges("back-squat", "main_stimulus", "volume")?.r).toEqual([5, 8]);
+    expect(ranges("back-squat", "main_stimulus", "intensity")?.r).toEqual([3, 5]);
+  });
+  it("jednostronne ćwiczenia góry mają „/ stronę”, dołu „/ nogę”", () => {
+    expect(ranges("db-row", "accessory", "volume")?.text).toContain("/ stronę");
+    const lunge = Object.values(VARIANTS).find((v) => v.laterality === "unilateral" && v.family === "squat" && v.allowedPrescriptionTypes[0] === "strength");
+    if (lunge) expect(formatRx(prescribe(lunge, "accessory", "volume"))).toContain("/ nogę");
   });
 });

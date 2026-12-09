@@ -5,7 +5,7 @@ import type { ExerciseVariant, RxPhase, Role, Rx } from "./types";
 /** Tekst recepty pokazywany zawodnikowi (z pól; `text` ma pierwszeństwo – to pierwotny zapis trenera). */
 export function formatRx(rx: Rx): string {
   if (rx.text) return rx.text;
-  const side = rx.perSide ? " / nogę" : "";
+  const side = rx.perSide ? ` / ${rx.sideWord ?? "nogę"}` : "";
   switch (rx.type) {
     case "strength": return `${rx.repsRange ? `${rx.repsRange[0]}–${rx.repsRange[1]}` : rx.reps}${side}`;
     case "isometric": return `${rx.trials} × ${rx.holdS} s${side}`;
@@ -45,7 +45,9 @@ export function rxFromItem(item: Item, v: ExerciseVariant): Rx {
  * Dawki to wersjonowana polityka produktu (POLICY_VERSION), do przeglądu trenera – nie wynik badań.
  * Wiek wpływa na dawkę (zapas powtórzeń, brak pracy do upadku poniżej 18 lat), nie na dostęp.
  */
-export const POLICY_VERSION = 2;
+export const POLICY_VERSION = 3;
+const UPPER_FAMILIES = new Set(["push", "pull", "shoulder", "arms", "core", "scapular", "rotation"]);
+const ISOLATION_FAMILIES = new Set(["arms", "shoulder", "calf"]);
 export interface RxOpts { young?: boolean; hyp?: boolean; sets?: number }
 
 export function prescribe(v: ExerciseVariant, role: Role, phase: RxPhase, o: RxOpts = {}): Rx {
@@ -88,9 +90,14 @@ export function prescribe(v: ExerciseVariant, role: Role, phase: RxPhase, o: RxO
         return { type: "strength", reps: 10, repsRange: [7, 12], sets: sets(3), perSide, load: { convention: v.loadConvention }, restS: 90, rir: o.young ? 2 : 1, lastSetToFailure: failure };
       }
       const main = role === "main_stimulus";
-      const base = has("power_block", "upper_power") ? 3 : main ? (heavy ? 4 : 6) : heavy ? 8 : 10;
-      const reps = o.young && main && heavy ? Math.max(base, 5) : base;
-      return { type: "strength", reps, sets: sets(main ? 4 : 3), perSide, load: { convention: v.loadConvention }, restS: main ? 150 : 90 };
+      const sideWord = UPPER_FAMILIES.has(v.family) ? "stronę" as const : "nogę" as const;
+      if (has("power_block", "upper_power")) return { type: "strength", reps: 3, sets: sets(main ? 4 : 3), perSide, sideWord, load: { convention: v.loadConvention }, restS: main ? 150 : 90 };
+      // zakres zależy od roli: główne złożone 3–5 (intensywność) lub 5–8 (objętość), pomocnicze złożone 6–8 / 8–12, izolacje 12–15
+      const isolation = !main && (ISOLATION_FAMILIES.has(v.family) || has("delts", "biceps", "triceps", "forearms"));
+      const range: [number, number] = isolation ? [12, 15] : main ? (heavy ? [3, 5] : [5, 8]) : heavy ? [6, 8] : [8, 12];
+      const reps = o.young && main && heavy ? Math.max(range[0], 5) : Math.round((range[0] + range[1]) / 2 - (main && heavy ? 0.5 : 0));
+      const rir = o.young ? 2 : main ? 2 : 1;
+      return { type: "strength", reps, repsRange: o.young && main && heavy ? [5, 5] : range, sets: sets(main ? (heavy ? 4 : 4) : isolation ? 3 : 3), perSide, sideWord, load: { convention: v.loadConvention }, restS: main ? 150 : isolation ? 60 : 90, rir };
     }
   }
 }
