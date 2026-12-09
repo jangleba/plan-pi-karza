@@ -22,6 +22,9 @@ const LISTS = {
   nonRun: ["research-continuous-stationary-bike-ride", "research-stationary-bike-intervals", "research-rowing-ergometer-intervals"],
 } as const;
 
+/** Odmiana interwałów wybierana przez zawodnika: 30/30 przy MAS albo małe gry z piłką. */
+export type RunAlt = "standard" | "30_30" | "ball";
+
 export interface RunChoice { variantId: string; reasonPl: string }
 
 export function chooseRunFormat(ctx: AthleteContext, phase: MesoPhase, o: { strain: "none" | "light" | "heavy"; noRunToday?: boolean }): RunChoice {
@@ -46,7 +49,7 @@ const plain = (label: string, reps: number, workS: number, restS: number, text: 
   ({ label, reps, sets, workS, restS, setRestS, percentMas: 0, paceText: text, distanceM: 0 });
 
 /** Sesja biegowa z nowego formatu; bez MAS zostaje test MAS (jak dotąd). */
-export function runPlan(ctx: AthleteContext, a: { mas: Mas | null; phase: MesoPhase; level: Level; checkIn: CheckIn; position?: Position; noRunToday?: boolean }): RunSession {
+export function runPlan(ctx: AthleteContext, a: { mas: Mas | null; phase: MesoPhase; level: Level; checkIn: CheckIn; position?: Position; noRunToday?: boolean; alt?: RunAlt }): RunSession {
   if (!a.mas && !a.noRunToday) return masTestSession();
   const strain = strainOf(a.checkIn);
   const c = chooseRunFormat({ ...ctx, masKnown: !!a.mas }, a.phase, { strain, noRunToday: a.noRunToday });
@@ -64,6 +67,12 @@ export function runPlan(ctx: AthleteContext, a: { mas: Mas | null; phase: MesoPh
     case "research-continuous-stationary-bike-ride": s = { title: "Easy Bike Ride", warmup: "5 min lekkiej jazdy", blocks: [plain("Jazda ciągła", 1, [25, 30, 35][l]! * 60, 0, "tempo rozmowy")], notes: ["Dobierz siodełko. Bez GPS."], isTest: false, noGps: true }; break;
     case "research-stationary-bike-intervals": s = { title: "Bike Intervals", warmup: "5 min lekkiej jazdy", blocks: [plain("3 min mocno / 2 min lekko", f([4, 5, 6][l]!), 180, 120, "mocno, ale równo")], notes: ["Dobierz siodełko. Bez GPS."], isTest: false, noGps: true }; break;
     default: s = { title: "Rowing Intervals", warmup: "5 min lekkiego wiosłowania", blocks: [plain("3 min mocno / 2 min lekko", f([4, 5, 6][l]!), 180, 120, "mocno, ale równo")], notes: ["Technika: nogi, tułów, ręce. Bez GPS."], isTest: false, noGps: true };
+  }
+  const eligibleAlt = a.alt && a.alt !== "standard" && !s.noGps && !s.isTest && a.phase !== "deload" && strain !== "heavy" && (c.variantId === "research-mas-based-running-intervals" || c.variantId === "research-extensive-tempo-run-intervals");
+  if (eligibleAlt && a.alt === "30_30" && a.mas) {
+    s = { ...s, title: "Interwały 30/30", blocks: [masBlock(a.mas, "30 s pracy / 30 s trucht", 100, 30, 30, f([10, 12, 14][l]! + positionRepDelta(a.position)), 2)], notes: ["Pierwsze odcinki spokojniej, równe tempo do końca serii."] };
+  } else if (eligibleAlt && a.alt === "ball") {
+    s = { ...s, title: "Małe gry z piłką", blocks: [plain("Gra 4 na 4 lub 3 na 3 na małym boisku", f([3, 4, 4][l]!), 240, 180, "intensywnie, tempo wyznacza gra")], notes: ["Praca na ok. 85–90% tętna maksymalnego. Boisko ok. 30 × 20 m, dużo piłek na zapas."] };
   }
   return { ...s, variantId: v.id, notes: [...s.notes, c.reasonPl] };
 }

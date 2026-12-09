@@ -29,11 +29,11 @@ interface Props {
 const restLabel = (s: number): string => (s < 60 ? `${s} s` : `${(s / 60).toString().replace(".", ",")} min`);
 
 export function SessionBlocks({ blocks, mode, log, weights, onWeight, onOpen, onChange }: Props) {
-  const [warm, setWarm] = useState(false);
+  const [warm, setWarm] = useState<number | null>(null);
   return (
     <ol className="mt-4 flex flex-col gap-4">
       {blocks.map((b, bi) => {
-        const hint = blockHint(b.items.length, b.title === "Warm-up" ? "sequence" : mode);
+        const hint = blockHint(b.items.length, b.title === "Warm-up" || b.title === "Cool-down" ? "sequence" : mode);
         return (
           <li key={bi}>
             <div className="mb-1.5 flex items-baseline justify-between px-1">
@@ -42,10 +42,10 @@ export function SessionBlocks({ blocks, mode, log, weights, onWeight, onOpen, on
               </h3>
               {hint && <span className="text-xs text-muted">{hint}</span>}
             </div>
-            {b.title === "Warm-up" && b.items.length > 0 && (
-              <button onClick={() => setWarm(true)} className="mb-1.5 ml-1 text-xs font-medium text-accent">Start z licznikiem (ok. {warmupTotalMin(warmupSteps(b.items, displayName))} min)</button>
+            {(b.title === "Warm-up" || b.title === "Cool-down") && b.items.length > 0 && (
+              <button onClick={() => setWarm(bi)} className="mb-1.5 ml-1 text-xs font-medium text-accent">Start z licznikiem (ok. {warmupTotalMin(warmupSteps(b.items, displayName))} min)</button>
             )}
-            {warm && b.title === "Warm-up" && <WarmupTimer steps={warmupSteps(b.items, displayName)} onClose={() => setWarm(false)} />}
+            {warm === bi && (b.title === "Warm-up" || b.title === "Cool-down") && <WarmupTimer steps={warmupSteps(b.items, displayName)} onClose={() => setWarm(null)} />}
             <div className="rounded-2xl bg-canvas p-3">
               {b.items.map((i, ii) => {
                 const e = EXERCISES[i.exerciseId];

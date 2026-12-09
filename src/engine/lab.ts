@@ -1,5 +1,5 @@
 /** Testy Lab: wzory, walidacja zakresów i instrukcje (docs/ZRODLA-LAB.md). */
-const G = 9.81;
+const G = 9.80665;
 
 /** Wysokość skoku (cm) z czasu lotu (s): h = g·t²/8. */
 export function jumpHeightFromFlightTime(seconds: number): number {

@@ -135,6 +135,15 @@ export function Start({ profile, checkIn, effective, loadNote, checkedIn, onChec
           <Choice label="Samopoczucie" value={checkIn.feeling} onChange={(v) => onCheckIn({ ...checkIn, feeling: v })} />
           <Choice label="Regeneracja po wczoraj" value={checkIn.recovery} onChange={(v) => onCheckIn({ ...checkIn, recovery: v })} />
           <div className="mb-6 flex flex-col gap-3">
+            <div className="rounded-2xl bg-canvas p-3.5">
+              <p className="mb-2 text-sm font-medium">Coś Cię boli lub źle się czujesz?</p>
+              <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Objawy">
+                {([[undefined, "Nie"], ["pain", "Nowy ból lub uraz"], ["severe", "Źle się czuję"]] as const).map(([v, t]) => (
+                  <button key={t} aria-pressed={checkIn.symptom === v} onClick={() => { const { symptom: _s, ...rest } = checkIn; onCheckIn(v ? { ...rest, symptom: v } : rest); }}
+                    className={`rounded-xl px-1 py-2.5 text-xs ${checkIn.symptom === v ? "bw-sel font-medium" : "bg-card text-ink"}`}>{t}</button>
+                ))}
+              </div>
+            </div>
             <button onClick={() => onCheckIn({ ...checkIn, less: !checkIn.less })}
               className={`w-full rounded-2xl py-3.5 text-sm font-medium ${checkIn.less ? "bw-sel" : "bg-canvas text-ink"}`}>
               Dziś mniej

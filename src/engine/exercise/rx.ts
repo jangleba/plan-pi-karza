@@ -1,4 +1,5 @@
 import { firstNumber } from "../progress";
+import { rnum } from "../policy/rules";
 import type { Item } from "../library";
 import type { ExerciseVariant, RxPhase, Role, Rx } from "./types";
 
@@ -48,7 +49,7 @@ export function rxFromItem(item: Item, v: ExerciseVariant): Rx {
 export const POLICY_VERSION = 3;
 const UPPER_FAMILIES = new Set(["push", "pull", "shoulder", "arms", "core", "scapular", "rotation"]);
 const ISOLATION_FAMILIES = new Set(["arms", "shoulder", "calf"]);
-export interface RxOpts { young?: boolean; hyp?: boolean; sets?: number }
+export interface RxOpts { young?: boolean; hyp?: boolean; sets?: number; /** Początkujący: większy zapas powtórzeń. */ beginner?: boolean }
 
 export function prescribe(v: ExerciseVariant, role: Role, phase: RxPhase, o: RxOpts = {}): Rx {
   const heavy = phase === "intensity";
@@ -86,8 +87,8 @@ export function prescribe(v: ExerciseVariant, role: Role, phase: RxPhase, o: RxO
       const metres = v.unit === "metres";
       if (metres) return { type: "strength", reps: 1, sets: sets(3), perSide, load: { convention: v.loadConvention }, restS: 60, text: "20 m" };
       if (o.hyp) {
-        const failure = !!v.failureSafe && !o.young && !light;
-        return { type: "strength", reps: 10, repsRange: [7, 12], sets: sets(3), perSide, load: { convention: v.loadConvention }, restS: 90, rir: o.young ? 2 : 1, lastSetToFailure: failure };
+        // nigdy do upadku (0 RIR): hipertrofia 1–2 RIR tylko u doświadczonych dorosłych, inni 3–4
+        return { type: "strength", reps: 10, repsRange: [7, 12], sets: sets(3), perSide, load: { convention: v.loadConvention }, restS: 90, rir: o.young || o.beginner ? rnum("strength.rir", "beginnerOrYouth") : rnum("strength.rir", "hypertrophyExperienced") };
       }
       const main = role === "main_stimulus";
       const sideWord = UPPER_FAMILIES.has(v.family) ? "stronę" as const : "nogę" as const;
@@ -96,7 +97,7 @@ export function prescribe(v: ExerciseVariant, role: Role, phase: RxPhase, o: RxO
       const isolation = !main && (ISOLATION_FAMILIES.has(v.family) || has("delts", "biceps", "triceps", "forearms"));
       const range: [number, number] = isolation ? [12, 15] : main ? (heavy ? [3, 5] : [5, 8]) : heavy ? [6, 8] : [8, 12];
       const reps = o.young && main && heavy ? Math.max(range[0], 5) : Math.round((range[0] + range[1]) / 2 - (main && heavy ? 0.5 : 0));
-      const rir = o.young ? 2 : main ? 2 : 1;
+      const rir = o.young || o.beginner ? rnum("strength.rir", "beginnerOrYouth") : rnum("strength.rir", "adult");
       return { type: "strength", reps, repsRange: o.young && main && heavy ? [5, 5] : range, sets: sets(main ? (heavy ? 4 : 4) : isolation ? 3 : 3), perSide, sideWord, load: { convention: v.loadConvention }, restS: main ? 150 : isolation ? 60 : 90, rir };
     }
   }
@@ -106,4 +107,18 @@ export function prescribe(v: ExerciseVariant, role: Role, phase: RxPhase, o: RxO
 export function rxNote(rx: Rx): string | undefined {
   if (rx.type !== "strength" || !rx.repsRange) return undefined;
   return rx.lastSetToFailure ? "blisko upadku; ostatnia seria do upadku" : `${rx.rir ?? 1}–${(rx.rir ?? 1) + 1} powt. w zapasie`;
+}
+
+/**
+ * Objętość i dystans sprintu dostosowane do zawodnika i dnia: początkujący mają mniej powtórzeń, poniżej 18 lat sprint do 30 m i maks. 4 serie,
+ * a w MD-3 maksymalny sprint tylko do 20 m. Dawki to polityka produktu, do przeglądu trenera.
+ */
+export function tuneSprint(rx: Rx, o: { level: string; age: number; mdPhase?: string }): Rx {
+  if (rx.type !== "sprint") return rx;
+  let { sets, workM } = rx;
+  if (o.level === "beginner") sets = Math.max(2, Math.round(sets * 0.7));
+  if (o.age < 18) { sets = Math.min(sets, 4); workM = Math.min(workM, 30); }
+  if (o.mdPhase === "MD-3") workM = Math.min(workM, 20);
+  if (sets === rx.sets && workM === rx.workM) return rx;
+  return { ...rx, sets, workM, ...(workM !== rx.workM || rx.text ? { text: `${workM} m` } : {}) };
 }

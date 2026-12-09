@@ -16,6 +16,11 @@ import { StimuliTool } from "./tools/Stimuli";
 import { Group, ListRow } from "./ui";
 import { CueTrainer } from "./CueTrainer";
 import { SignalTrainer } from "./SignalTrainer";
+import { WarmupTimer } from "./WarmupTimer";
+import { REASON_CODES, decideDay } from "./engine/policy";
+import { enforceDecision } from "./engine/policy/enforce";
+import { RUN_COOLDOWN, RUN_WARMUP, warmupTotalMin } from "./engine/warmup";
+import type { RunAlt } from "./engine/exercise/running";
 import { GearPicker } from "./GearPicker";
 import { CameraCapture, type Recording } from "./CameraCapture";
 import { SprintMeasure } from "./SprintAnalyzer";
@@ -40,6 +45,9 @@ export function SessionSheet({
 }: { equipment?: Equipment[]; season?: Season; goal?: SeasonGoal; goal2?: SeasonGoal; day: DayPlan; checkIn: CheckIn; checkedIn: boolean; weekInCycle: number; level: Level; position?: Position; hasGym: boolean; inviterName?: string; age?: number; onSkipDay?: () => void; onClose: () => void }) {
   const [mas, setMas] = useState<Mas | null>(loadMas);
   const [warmSignals, setWarmSignals] = useState(false);
+  const [runAlt, setRunAlt] = useState<RunAlt>("standard");
+  const [runTimer, setRunTimer] = useState<"warm" | "cool" | null>(null);
+  const [startSignals, setStartSignals] = useState(false);
   const [running, setRunning] = useState(false);
   const [log, setLog] = useState(loadLog);
   const [weights, setWeights] = useState<Record<string, string>>({});
@@ -70,8 +78,8 @@ export function SessionSheet({
   const [view, setView] = useState<"own" | "club">(s ? "own" : "club");
   const module = s?.kind === "strength" || s?.kind === "sprint" || s?.kind === "activation" ? s.kind : null;
   const found = module
-    ? module === "activation"
-      ? { template: withWarmup(MATCH_ACTIVATION), deload: false }
+    ? module === "activation" || (module === "sprint" && day.phase === "MD-1")
+      ? { template: withWarmup(MATCH_ACTIVATION), deload: false } // dzień przed meczem: tylko aktywacja, bez sprintu na maksa
     : module === "strength"
       ? (() => { const p = pickStrengthTemplate({ weekInCycle, position, hasGym, level, date: day.date, season, goal, goal2, sessionVariant: s?.variant }); return { ...p, template: withWarmup(p.template, s?.variant) }; })()
       : (() => {
@@ -92,7 +100,7 @@ export function SessionSheet({
   const [noRun, setNoRun] = useState(false);
   const hasNonRun = ["stationary_bike", "rowing_ergometer"].some((t) => exState.declared.equipment.includes(t));
   const run = s?.kind === "run"
-    ? runPlan(ctx, { mas, phase: s?.variant === "light" ? "deload" : mesoPhase(weekInCycle), level, checkIn, position, noRunToday: noRun })
+    ? runPlan(ctx, { mas, phase: s?.variant === "light" ? "deload" : mesoPhase(weekInCycle), level, checkIn, position, noRunToday: noRun, alt: runAlt })
     : null;
   const planKey = found ? `${found.template.id}|${weekInCycle}|${found.deload}|${hasGym}` : "";
   const [ops, setOps] = useState<StoredOp[]>(() => (module ? loadPlanOps(day.date, module, planKey) : []));
@@ -103,13 +111,15 @@ export function SessionSheet({
   const [sprintGallery, setSprintGallery] = useState(false);
   const [sprintSaved, setSprintSaved] = useState(false);
   const checkKey = JSON.stringify(checkIn);
+  /** Decyzja dnia: bezpieczeństwo, okno meczowe, klub i brak check-inu. Działa także dla planu ręcznie zmienionego (stosowana po odtworzeniu zmian). */
+  const decision = useMemo(() => decideDay({ phase: day.phase, checkedIn, isClub: day.isClub, symptom: checkIn.symptom }), [day.phase, checkedIn, day.isClub, checkIn.symptom]);
   const plan = useMemo(() => {
     if (!found) return null;
     const base = generateSession(ctx, found.template, { date: day.date, deload: found.deload });
     const adaptedPlan = adaptPlanned(base, checkIn, found.deload, ctx, found.template.phase === "intensity" ? "intensity" : "volume");
-    return replayOps(adaptedPlan, ops, ctx).session;
+    return enforceDecision(replayOps(adaptedPlan, ops, ctx).session, decision);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ctx, planKey, day.date, checkKey, ops]);
+  }, [ctx, planKey, day.date, checkKey, ops, decision]);
   const adapted = found && plan ? { name: sessionName(found.template.id, found.template.name).en, sub: sessionName(found.template.id, found.template.name).pl, blocks: toBlocks(plan), notes: plan.notes } : null;
 
   /** Zastosowanie zmiany: ten sam walidator co w podglądzie; operacje zapisujemy, więc plan odtwarza się po zmianie danych. */
@@ -286,10 +296,16 @@ export function SessionSheet({
         {!club && suggestRest && restChoice === "rest" && (
           <p className="mt-3 text-sm text-muted">Zamieniono na regenerację. <button onClick={() => setRestChoice("train")} className="underline">Wróć do sesji</button></p>
         )}
-        {!club && !checkedIn && (s?.kind === "strength" || s?.kind === "sprint" || s?.kind === "run") && (
-          <p className="mt-3 mb-3 rounded-xl border border-hairline bg-canvas px-3 py-2 text-sm text-muted">Zrób check-in na Starcie, a dopasujemy trening.</p>
-        )}
-        {club ? (
+        {decision.status !== "blocked" && decision.reasonCodes.filter((c) => c !== "SAFETY_STOP").slice(0, 2).map((c) => (
+          <p key={c} className="mt-3 rounded-xl border border-hairline bg-canvas px-3 py-2 text-sm text-muted">{REASON_CODES[c].pl}</p>
+        ))}
+        {decision.status === "blocked" ? (
+          <div className="min-h-[34vh]" role="alert">
+            <p className="mt-3 rounded-2xl bg-canvas p-4 text-[15px] leading-snug">{decision.messagePl}</p>
+            <p className="mt-3 text-sm text-muted">{REASON_CODES.SAFETY_STOP.pl} Zmień odpowiedź w check-inie na Starcie, gdy objawy miną.</p>
+            <button onClick={onClose} className="mt-6 w-full rounded-2xl bw-grad py-4 text-base font-medium">Zamknij</button>
+          </div>
+        ) : club ? (
           <div className="min-h-[34vh]">
             <p className="mt-3 text-[15px] leading-snug">Ten trening prowadzi trener klubu.</p>
             <p className="mt-2 text-sm text-muted">Planuję najwyżej dwa treningi dziennie: klubowy i jeden indywidualny.</p>
@@ -308,6 +324,10 @@ export function SessionSheet({
               <button type="button" onClick={() => setChangeMode({ kind: "add" })} className="rounded-xl bg-canvas py-2.5 text-sm">Dodaj ćwiczenie</button>
               {plan && plan.omitted.some((o) => o.code === "no_setup") && <button type="button" onClick={() => setChangeMode({ kind: "omitted" })} className="rounded-xl bg-canvas py-2.5 text-sm">Brak sprzętu: {plan.omitted.filter((o) => o.code === "no_setup").length}</button>}
             </div>
+            {module === "sprint" && day.phase !== "MD-1" && (
+              <button type="button" onClick={() => setStartSignals(true)} className="mt-3 w-full rounded-xl bg-canvas py-2.5 text-sm font-medium text-accent">Starty na sygnał (kolor i dźwięk)</button>
+            )}
+            {startSignals && <SignalTrainer title="Starty na sygnał" onClose={() => setStartSignals(false)} />}
             {module === "sprint" && (
               <div className="mt-3 rounded-2xl border border-hairline bg-canvas p-3">
                 <p className="text-sm font-medium">Analiza sprintu z nagrania</p>
@@ -350,6 +370,7 @@ export function SessionSheet({
             <div className="mt-4 rounded-2xl bg-canvas p-3 text-sm">
               <div className="text-xs text-muted">Rozgrzewka</div>
               <div>{run.warmup}</div>
+              {!run.isTest && <button onClick={() => setRunTimer("warm")} className="mt-2 mr-4 text-xs font-medium text-accent">Start z licznikiem (ok. {warmupTotalMin(RUN_WARMUP)} min)</button>}
               <button onClick={() => setWarmSignals(true)} className="mt-2 text-xs font-medium text-accent">Dodaj 2 min gry reakcyjnej</button>
               {warmSignals && <SignalTrainer title="Gra reakcyjna" onClose={() => setWarmSignals(false)} />}
             </div>
@@ -362,6 +383,21 @@ export function SessionSheet({
                 </div>
               </div>
             ))}
+            {!run.isTest && !run.noGps && (
+              <div className="mt-3 flex gap-1.5 rounded-xl bg-canvas p-1" role="group" aria-label="Odmiana interwałów">
+                {([["standard", "Standard"], ["30_30", "30/30"], ["ball", "Z piłką"]] as const).map(([k, t]) => (
+                  <button key={k} onClick={() => setRunAlt(k)} aria-pressed={runAlt === k} className={`flex-1 rounded-lg py-1.5 text-sm ${runAlt === k ? "bg-card font-medium shadow-sm" : "text-muted"}`}>{t}</button>
+                ))}
+              </div>
+            )}
+            {!run.isTest && (
+              <div className="mt-3 rounded-2xl bg-canvas p-3 text-sm">
+                <div className="text-xs text-muted">Schłodzenie</div>
+                <div>5 min truchtu lub marszu i krótkie rozciąganie.</div>
+                <button onClick={() => setRunTimer("cool")} className="mt-2 text-xs font-medium text-accent">Start z licznikiem (ok. {warmupTotalMin(RUN_COOLDOWN)} min)</button>
+              </div>
+            )}
+            {runTimer && <WarmupTimer steps={runTimer === "warm" ? RUN_WARMUP : RUN_COOLDOWN} onClose={() => setRunTimer(null)} />}
           </>
         ) : s?.kind === "technique" ? (
           <>

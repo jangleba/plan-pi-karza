@@ -16,7 +16,7 @@ import { SWAPS, validateSwaps } from "./swaps";
 import { LEGACY_VARIANTS, PUBLISHED_RESEARCH, VARIANTS } from "./variants";
 import { validateSessionAndWeek } from "./week";
 import { GEAR } from "./gear";
-import { GOAL_TEMPLATES, pickStrengthTemplate, withWarmup } from "./templates";
+import { GOAL_TEMPLATES, MATCH_ACTIVATION, pickStrengthTemplate, withWarmup } from "./templates";
 import { formatRx, prescribe } from "./rx";
 import type { AthleteContext, ExerciseVariant } from "./types";
 
@@ -315,10 +315,15 @@ describe("historia, preferencje i progresja", () => {
     const ctx = { strain: "none" as const, deload: false };
     expect(suggestProgression(mk("all", "unknown"), "back-squat", ctx).options).not.toContain("raise");
     for (const c of [undefined, "partial", "stopped"] as const) expect(suggestProgression(mk(c, "total_kg"), "back-squat", ctx).options).not.toContain("raise");
-    const up = suggestProgression(mk("all", "total_kg"), "back-squat", ctx);
+    // V2: po jednym wykonaniu ciężar zostaje, po dwóch porównywalnych pada propozycja
+    expect(suggestProgression(mk("all", "total_kg"), "back-squat", ctx).options).not.toContain("raise");
+    const two = recordExerciseOutcome(mk("all", "total_kg"), { sessionId: "b", exerciseId: "back-squat", variantVersion: 1, date: "e", planned: null, performed: { kg: 100 }, loadConvention: "total_kg", completion: "all", source: "plan" });
+    const up = suggestProgression(two, "back-squat", ctx);
     expect(up.axis).toBe("load");
     expect(up.options).toEqual(expect.arrayContaining(["raise", "stay", "lower", "swap", "skip"]));
-    expect(suggestProgression(mk("all", "total_kg"), "back-squat", { strain: "none", deload: true }).options).not.toContain("raise");
+    expect(suggestProgression(two, "back-squat", { strain: "none", deload: true }).options).not.toContain("raise");
+    const diff = recordExerciseOutcome(mk("all", "total_kg"), { sessionId: "b", exerciseId: "back-squat", variantVersion: 1, date: "e", planned: null, performed: { kg: 105 }, loadConvention: "total_kg", completion: "all", source: "plan" });
+    expect(suggestProgression(diff, "back-squat", ctx).options).not.toContain("raise"); // różny ciężar = niewspółmierne wykonania
   });
   it("kompetencja z potwierdzonego wykonania w aplikacji pochodzi z `grants`", () => {
     const st = recordExerciseOutcome(emptyState(), { sessionId: "a", exerciseId: "box-jump", variantVersion: 1, date: "d", planned: null, loadConvention: "bodyweight", completion: "all", source: "plan" });
@@ -362,15 +367,16 @@ describe("cele, sezon, zmęczenie i sprzęt", () => {
       expect(allItems(s).length).toBeGreaterThanOrEqual(t.blocks.reduce((a, b) => a + b.items.length, 0));
     }
   });
-  it("hipertrofia: 7–12 powtórzeń; do upadku tylko bezpieczne ćwiczenia i tylko dorośli; 16–17 lat zapas powtórzeń", () => {
+  it("hipertrofia: 7–12 powtórzeń; nigdy do upadku (V2: bez 0 RIR); doświadczeni dorośli 1–2 RIR, 16–17 lat 3–4", () => {
     const hyp = GOAL_TEMPLATES.find((t) => t.id === "hyp-lower")!;
     const adult = allItems(generateSession(fullCtx({ age: 25 }), hyp, { date: "d", deload: false }));
     const young = allItems(generateSession(fullCtx({ age: 16 }), hyp, { date: "d", deload: false }));
     const strengthHyp = (xs: typeof adult) => xs.filter((i) => i.rx.type === "strength" && i.rx.repsRange);
     expect(strengthHyp(adult).length).toBeGreaterThan(3);
     for (const i of strengthHyp(adult)) { expect(formatRx(i.rx)).toMatch(/7–12/); if (i.rx.type === "strength" && i.rx.lastSetToFailure) expect(VARIANTS[i.variantId]!.failureSafe).toBe(true); }
-    expect(strengthHyp(adult).some((i) => i.rx.type === "strength" && i.rx.lastSetToFailure)).toBe(true);
-    for (const i of strengthHyp(young)) { expect(i.rx.type === "strength" && i.rx.lastSetToFailure).toBeFalsy(); expect(i.rx.type === "strength" && i.rx.rir).toBe(2); }
+    expect(strengthHyp(adult).some((i) => i.rx.type === "strength" && i.rx.lastSetToFailure)).toBe(false);
+    for (const i of strengthHyp(adult)) expect(i.rx.type === "strength" && i.rx.rir).toBe(1);
+    for (const i of strengthHyp(young)) { expect(i.rx.type === "strength" && i.rx.lastSetToFailure).toBeFalsy(); expect(i.rx.type === "strength" && i.rx.rir).toBe(3); }
     // sztanga z plecami / ławki bez asekuracji nigdy nie jest „do upadku”
     for (const id of ["research-barbell-hip-thrust", "back-squat", "bench-press", "hang-power-clean", "kb-swing"]) expect(VARIANTS[id]!.failureSafe).toBeFalsy();
   });
@@ -485,6 +491,14 @@ describe("sesje biegowe: formaty z puli wydolnościowej", () => {
     for (const seed of ["a", "b", "c", "d", "e", "f", "g", "h"]) formats.add((await run(fullCtx({ seed, season: "offseason" }), "volume")).variantId!);
     expect([...formats].every((id) => ["research-mas-based-running-intervals", "research-extensive-tempo-run-intervals"].includes(id))).toBe(true);
     expect(formats.size).toBe(2); // rotacja formatu między blokami
+  });
+  it("odmiany interwałów: 30/30 i małe gry z piłką zastępują blok, a w rozładowaniu są ignorowane", async () => {
+    const f = fullCtx({ season: "offseason", seed: "a" });
+    const std = await run(f, "volume");
+    if (std.variantId !== "research-mas-based-running-intervals" && std.variantId !== "research-extensive-tempo-run-intervals") return;
+    expect((await run(f, "volume", { alt: "30_30" })).title).toBe("Interwały 30/30");
+    expect((await run(f, "volume", { alt: "ball" })).title).toBe("Małe gry z piłką");
+    expect((await run(f, "deload", { alt: "ball" })).title).not.toBe("Małe gry z piłką");
   });
   it("intensywność: 15/15 lub powtarzane sprinty, a RSA tylko poza sezonem i nigdy MD-2/MD-3", async () => {
     const seeds = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"];
@@ -636,5 +650,36 @@ describe("dawki zależą od roli ćwiczenia", () => {
     expect(ranges("db-row", "accessory", "volume")?.text).toContain("/ stronę");
     const lunge = Object.values(VARIANTS).find((v) => v.laterality === "unilateral" && v.family === "squat" && v.allowedPrescriptionTypes[0] === "strength");
     if (lunge) expect(formatRx(prescribe(lunge, "accessory", "volume"))).toContain("/ nogę");
+  });
+});
+
+describe("sprint: rozbieg, objętość wg zawodnika i dnia", () => {
+  const sprintA = () => withWarmup(TEMPLATES.find((t) => t.id === "sprint-a")!);
+  const c = (o: Partial<AthleteContext>) => ctx0({ strict: false, ...o });
+  const sprints = (s: ReturnType<typeof generateSession>) => allItems(s).filter((i) => i.rx.type === "sprint");
+  it("sesja sprintu ma blok rozbiegu narastającego po rozgrzewce", () => {
+    const t = sprintA();
+    expect(t.blocks[1]!.title).toBe("Rozbieg narastający");
+    expect(allItems(generateSession(c({ age: 20 }), t, { date: "d", deload: false })).some((i) => i.variantId.includes("progressive-build-up"))).toBe(true);
+  });
+  it("początkujący ma mniej powtórzeń, nieletni sprint do 30 m, MD-3 do 20 m", () => {
+    const t = TEMPLATES.find((x) => x.id === "sprint-b")!;
+    const adv = Math.max(...sprints(generateSession(c({ age: 20, level: "advanced" }), t, { date: "d", deload: false })).map((i) => i.rx.sets));
+    const beg = Math.max(...sprints(generateSession(c({ age: 20, level: "beginner" }), t, { date: "d", deload: false })).map((i) => i.rx.sets));
+    expect(beg).toBeLessThan(adv);
+    for (const i of sprints(generateSession(c({ age: 15 }), t, { date: "d", deload: false }))) expect(i.rx.type === "sprint" && i.rx.workM).toBeLessThanOrEqual(30);
+    const md3 = sprints(generateSession(c({ age: 20, mdPhase: "MD-3" }), t, { date: "d", deload: false }));
+    expect(md3.length).toBeGreaterThan(0);
+    for (const i of md3) expect(i.rx.type === "sprint" && i.rx.workM).toBeLessThanOrEqual(20);
+  });
+});
+
+describe("schłodzenie i rozgrzewka biegowa", () => {
+  it("sesje z withWarmup kończą się blokiem Cool-down; aktywacja meczowa nie", () => {
+    for (const id of ["strength-intensity", "sprint-a", "hyp-lower"]) {
+      const t = withWarmup(TEMPLATES.find((x) => x.id === id) ?? GOAL_TEMPLATES.find((x) => x.id === id)!);
+      expect(t.blocks[t.blocks.length - 1]!.title).toBe("Cool-down");
+    }
+    expect(withWarmup(MATCH_ACTIVATION).blocks.some((b) => b.title === "Cool-down")).toBe(false);
   });
 });

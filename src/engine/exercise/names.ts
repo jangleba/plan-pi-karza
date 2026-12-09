@@ -66,6 +66,7 @@ export const SESSION_NAMES: Record<string, [string, string]> = {
   "strength-volume": ["Strength – Volume", "Siła, faza objętościowa"],
   "sprint-a": ["Sprint – Acceleration & COD", "Przyspieszenie i zmiana kierunku"],
   "sprint-b": ["Sprint – Speed & Curve", "Prędkość i bieg po łuku"],
+  "sprint-c": ["Sprint – Reactive Starts", "Starty na sygnał i reakcja"],
   "strength-bodyweight-volume": ["Strength – Bodyweight", "Siła bez siłowni"],
   "strength-bodyweight-intensity": ["Strength – Bodyweight", "Siła bez siłowni"],
   "hyp-lower": ["Hypertrophy – Lower Body", "Masa mięśniowa, dolne partie"],

@@ -91,6 +91,7 @@ export function goalExtra(goal: WeekInput["goal"]): "sprint" | "strength" | "run
 function variantFor(kind: SessionKind, phase: Phase, input: WeekInput): SessionVariant {
   if (input.season === "offseason" && (kind === "sprint" || kind === "run")) return "light";
   if (kind === "sprint" && phase === "MD-1") return "light";
+  if (kind === "run" && phase === "MD-2") return "light"; // MD-2: ograniczona objętość, bez interwałów
   if (kind === "strength" && phase === "MD+1") {
     return input.level === "advanced" || input.limitedGymAccess ? "full" : "upper";
   }
@@ -138,11 +139,12 @@ export function planWeek(input: WeekInput): WeekPlan {
           if (HARD.includes(kind) && neighbourHas(i, kind)) continue;
           // klub + pełna sesja sprintu/biegu/siły w jednym dniu to za dużo (zawartość klubu nieznana): łagodzimy do wersji lekkiej
           const base = variantFor(kind, d.phase, input);
-          const eased = d.isClub && base === "full" && (kind === "sprint" || kind === "run" || kind === "strength");
+          const eased = d.isClub && (kind === "sprint" || kind === "run" || kind === "strength") && (base === "full" || base === "light");
+          const variant = d.isClub && base === "full" && eased ? "light" : base;
           const session: IndividualSession = {
             kind,
-            variant: eased ? "light" : base,
-            reason: eased ? "Masz tego dnia trening klubowy: lżejsza wersja, żeby nie przeciążyć." : opt.movedFrom ? `Przełożona z ${weekdayGen(opt.movedFrom)}: wtedy nie możesz trenować.` : REASONS[`${kind}:${d.phase}`] ?? "",
+            variant,
+            reason: eased && variant === "light" ? "Masz tego dnia trening klubowy: lżejsza wersja, żeby nie przeciążyć." : opt.movedFrom ? `Przełożona z ${weekdayGen(opt.movedFrom)}: wtedy nie możesz trenować.` : REASONS[`${kind}:${d.phase}`] ?? "",
             ...(opt.movedFrom ? { movedFrom: opt.movedFrom } : {}),
           };
           d.session = session;

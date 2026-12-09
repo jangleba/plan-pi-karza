@@ -111,9 +111,22 @@ export function warmupItems(t: SessionTemplate, variant?: SessionVariant): Item[
   if (t.id.startsWith("hyp-lower") || t.id.startsWith("strength-return")) return WARM_LOWER;
   return [...WARM_LOWER.slice(0, 3), WARM_UPPER[0]!];
 }
+const COOL_LOWER: Item[] = [
+  W(["half-kneeling-hip-flexor-rock"]),
+  W(["adductor-rock-back", "90-90-hip-switch"]),
+  W(["knee-to-wall-ankle-rock"]),
+];
+const COOL_UPPER: Item[] = [W(["side-lying-open-book", "quadruped-thoracic-rotation"]), W(["wall-slide", "scapular-push-up"])];
+/** Schłodzenie na końcu sesji: dół ciała (siła nóg, sprint) albo góra (dzień górny). */
+export function cooldownItems(t: SessionTemplate, variant?: SessionVariant): Item[] {
+  if (t.id.startsWith("hyp-upper") || variant === "upper") return COOL_UPPER;
+  return t.module === "sprint" || t.id.startsWith("hyp-lower") ? COOL_LOWER : [...COOL_LOWER, COOL_UPPER[0]!];
+}
 export function withWarmup(t: SessionTemplate, variant?: SessionVariant): SessionTemplate {
   if (t.blocks[0]?.title === "Warm-up") return t;
-  return { ...t, blocks: [{ title: "Warm-up", items: warmupItems(t, variant) }, ...t.blocks] };
+  const ramp = t.module === "sprint" ? [{ title: "Rozbieg narastający", items: [it("research-progressive-build-up-run", 3, "20 m", { note: "60% → 80% → 90% prędkości, przerwa na powolny powrót", prefer: ["sprint-30"] })] }] : [];
+  const cool = t.id === "match-activation" ? [] : [{ title: "Cool-down", items: cooldownItems(t, variant) }];
+  return { ...t, blocks: [{ title: "Warm-up", items: warmupItems(t, variant) }, ...ramp, ...t.blocks, ...cool] };
 }
 
 /** Aktywacja przed meczem (MD-1): krótka mobilność + sprężystość + lekkie przyspieszenia. */
