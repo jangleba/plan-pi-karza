@@ -15,6 +15,11 @@ import { TREND_HEX } from "./progress/trend";
 import { Heatmap } from "./progress/Heatmap";
 import { KindSheet, RangeTabs } from "./progress/KindSheet";
 import { RunsCard } from "./progress/RunsCard";
+import { loadExerciseState } from "./engine/exercise/history";
+import { weeklySetsByPattern } from "./engine/exercise/volume";
+import { addDays, weekStartOf } from "./engine/week";
+import { loadExtras } from "./lib/extras";
+import { sumLoad } from "./engine/policy";
 import { GoalPath } from "./goal/GoalPath";
 import { Sparkline } from "./progress/TrendChart";
 import { nutritionDays, plannedDays } from "./progress/data";
@@ -92,6 +97,8 @@ function FeelSection() {
   );
 }
 
+const PATTERN_PL: Record<string, string> = { squat: "Przysiad", hinge: "Zawias biodra", lunge: "Wykrok", push: "Wypychanie", pull: "Przyciąganie", core: "Brzuch i tułów", iso: "Izometria", carry: "Przenoszenie", calf: "Łydki" };
+
 export function Progress({ profile, refreshKey }: { profile: Profile; refreshKey?: number }) {
   const today = localISO();
   const events: HistoryEvent[] = useMemo(loadHistory, [refreshKey]);
@@ -113,6 +120,11 @@ export function Progress({ profile, refreshKey }: { profile: Profile; refreshKey
   const quizRounds = useMemo(loadQuiz, [refreshKey]);
   const quiz = useMemo(() => summarizeQuiz(quizRounds), [quizRounds]);
   const vision = useMemo(() => summarizeVision(loadVision()), [refreshKey]);
+  const weekSets = useMemo(() => { const ws = weekStartOf(today); return weeklySetsByPattern(loadExerciseState().events, ws, addDays(ws, 7)); }, [refreshKey]);
+  const srpe = useMemo(() => {
+    const ev = loadExtras().map((e) => ({ id: e.id, source: "individual" as const, date: e.date, durationMin: e.minutes, sessionRPE: e.rpe, status: "completed" as const }));
+    return ev.length ? sumLoad(ev, today, 7) : null;
+  }, [refreshKey, today]);
   const sig = useMemo(() => summarizeSignals(loadSignals()), [refreshKey]);
   const empty = events.length === 0 && attempts.length === 0 && quizRounds.length === 0 && vision.length === 0 && !sig;
   const legend: Array<[string, string]> = [[TREND_HEX.green, "postęp"], [TREND_HEX.orange, "lekki spadek"], [TREND_HEX.red, "regres"]];
@@ -265,6 +277,31 @@ export function Progress({ profile, refreshKey }: { profile: Profile; refreshKey
             </div>
             {quiz.weakest && <p className="mt-3 border-l-2 border-btn-line pl-3 text-[15px] leading-snug">Najsłabiej: {quiz.weakest.title} ({quiz.weakest.pct}% bezpiecznych). Ćwicz to w IQ.</p>}
           </section>
+        </>
+      )}
+
+      {srpe && srpe.counted > 0 && (
+        <>
+          {label("Obciążenie wpisane (sRPE) · 7 dni")}
+          <section className={`${card} px-5 py-4`}>
+            <div className="text-[34px] font-semibold leading-none tabular-nums">{srpe.au}<span className="text-sm font-normal text-muted"> j.u.</span></div>
+            <div className="mt-1 text-xs text-muted">czas × wysiłek (1–10) z {srpe.counted} wpisanych aktywności{srpe.missing ? `, ${srpe.missing} bez wysiłku` : ""}. Plan nadal liczy stałe wartości; to tylko podgląd.</div>
+          </section>
+        </>
+      )}
+
+      {weekSets.length > 0 && (
+        <>
+          {label("Siła · serie w tym tygodniu")}
+          <section className={`${card} divide-y divide-hairline px-5`}>
+            {weekSets.map((w) => (
+              <div key={w.pattern} className="flex items-center justify-between py-3">
+                <div className="text-[15px] font-semibold">{PATTERN_PL[w.pattern] ?? w.pattern}</div>
+                <div className="text-right"><div className="text-[17px] font-semibold tabular-nums">{w.sets}<span className="text-xs font-normal text-muted"> serii</span></div>{w.over && <div className="text-xs text-muted">dużo: sprawdź, czy nie dokładasz za dużo</div>}</div>
+              </div>
+            ))}
+          </section>
+          <p className="mt-2 px-1 text-xs text-muted">Liczymy tylko zapisane wykonane serie. To licznik, nie norma.</p>
         </>
       )}
 

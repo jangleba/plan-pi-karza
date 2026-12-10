@@ -18,6 +18,7 @@ import { CueTrainer } from "./CueTrainer";
 import { SignalTrainer } from "./SignalTrainer";
 import { WarmupTimer } from "./WarmupTimer";
 import { REASON_CODES, decideDay } from "./engine/policy";
+import { sprintMetrics } from "./engine/exercise/rx";
 import { loadReturnBreak } from "./lib/returnStore";
 import { enforceDecision } from "./engine/policy/enforce";
 import { RUN_COOLDOWN, RUN_WARMUP, warmupTotalMin } from "./engine/warmup";
@@ -318,6 +319,11 @@ export function SessionSheet({
             <p className="-mt-2 mb-1 text-sm text-muted">
               {[adapted.sub, found?.deload ? "tydzień rozładowania" : ""].filter(Boolean).join(" · ")}
             </p>
+            {module === "sprint" && plan && (() => {
+              const m = sprintMetrics(plan.blocks.flatMap((b) => b.items));
+              const parts = [m.accelM ? `przyspieszenie ${m.accelM} m` : "", m.flyM ? `prędkość lotna ${m.flyM} m` : "", m.curveM ? `łuk ${m.curveM} m` : ""].filter(Boolean);
+              return parts.length ? <p className="mt-3 rounded-xl border border-hairline bg-canvas px-3 py-2 text-sm text-muted">Sprint w planie: {parts.join(" · ")}.{m.flyM ? " Po sprintach lotnych dłuższa przerwa." : ""}</p> : null;
+            })()}
             {adapted.notes.map((n) => (
               <p key={n} className="mt-3 rounded-xl border border-hairline bg-canvas px-3 py-2 text-sm text-muted">{n}</p>
             ))}

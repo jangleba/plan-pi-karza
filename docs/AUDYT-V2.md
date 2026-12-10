@@ -26,10 +26,10 @@ Specyfikacja: `docs/BALLWISE-V2-SPEC.md` (nadrzędna). Statusy: **OK** = wdrożo
 | 07 Siła w sezonie | OK | Szablon utrzymania w sezonie (1–2 sesje). |
 | 08 Młodzież 16–17 | OK | Gate 16+, opiekun, nadzór nad ćwiczeniami ryzykownymi, mniejsze dawki, sprint do 30 m, 3–4 RIR. |
 | 09 Nordic/RDL | CZĘŚCIOWO | Wariant wspomagany jest regresją; brak reguły „bez nowego ekscentryka tuż przed meczem” poza `eccentric_lower` w oknach MD-2/MD+1/MD-1. |
-| 10 FIFA 11+ / Copenhagen | CZĘŚCIOWO | Copenhagen w progresjach; osobnej kategorii prevention nie ma. |
-| 11 Objętość sprintu | CZĘŚCIOWO | Objętość wg poziomu i wieku; brak podziału na `accelMeters/flyingZone/…`. |
+| 10 FIFA 11+ / Copenhagen | CZĘŚCIOWO | Etykieta „prewencja” przy Nordic i Copenhagen (decyzja użytkownika: tylko oznaczenie, bez osobnego bloku); bez deklaracji skuteczności. |
+| 11 Objętość sprintu | WDROŻONE | `sprintMetrics`: osobno przyspieszenie, prędkość lotna, łuk i rozbieg; linia w sesji sprintu. Wartości stref jako parametry produktu. |
 | 12 Rozbieg narastający | OK | Blok 3 × 20 m 60→80→90%. |
-| 13 Przerwy sprintu | CZĘŚCIOWO | 2 min dla przyspieszeń; brak osobnych 3–6 min dla flying. |
+| 13 Przerwy sprintu | WDROŻONE | 2 min po przyspieszeniach, 4 min po sprintach lotnych (`sprint.volume`: accelRestS, flyRestS; do przeglądu trenera). |
 | 14 Kontakty plyo | CZĘŚCIOWO | `plyoMetrics` rozróżnia lądowania i kontakty; plany nadal opisują próby. Dawki skoków nie zmieniano (decyzja użytkownika). |
 | 15 Hamowanie/ACL | CZĘŚCIOWO | Stopniowanie COD w szablonach; bez diagnozy. |
 | 16 Sprint MD-3…MD+2 | OK (zmiana) | MD-3 do 20 m, MD-2 lekki bieg i brak RSA/HIIT/ekscentryków, MD-1 tylko aktywacja, MD+1 bez sprintu/skoków/nóg. |
@@ -59,7 +59,7 @@ Specyfikacja: `docs/BALLWISE-V2-SPEC.md` (nadrzędna). Statusy: **OK** = wdrożo
 
 ## Testy
 
-`npx tsc --noEmit`: bez błędów. `npx vitest run`: 79+ plików, **801 testów PASS, 1 pominięty, 7 `todo`**. `npm run build`: OK. Testy akceptacyjne V2 w `src/engine/policy/acceptance.test.ts` (T01–T05, T07, T08, T10, T13, T14, T16–T20, T23, T24, T29–T31) i `src/exercise-engine.smoke.test.ts` (T03 w interfejsie). Dopisane: T06 (funkcja `topUpOffer`, bez UI i bez wprowadzania minut), T28 (`src/legal/assets.test.ts`, `npm run check:assets` pada przy `BALLWISE_COMMERCIAL=1`, dopóki prawa do plików Mixamo nie są potwierdzone), T32, T34 (migawka `ruleVersions` w wyborze ćwiczenia). Brakujące (`it.todo`): T09, T15, T21, T22, T25–T27, T33, T35 z powodem w kodzie testu.
+`npx tsc --noEmit`: bez błędów. `npx vitest run`: 79+ plików, **806 testów PASS, 1 pominięty, 7 `todo`**. `npm run build`: OK. Testy akceptacyjne V2 w `src/engine/policy/acceptance.test.ts` (T01–T05, T07, T08, T10, T13, T14, T16–T20, T23, T24, T29–T31) i `src/exercise-engine.smoke.test.ts` (T03 w interfejsie). Dopisane: T06 (funkcja `topUpOffer`, bez UI i bez wprowadzania minut), T28 (`src/legal/assets.test.ts`, `npm run check:assets` pada przy `BALLWISE_COMMERCIAL=1`, dopóki prawa do plików Mixamo nie są potwierdzone), T32, T34 (migawka `ruleVersions` w wyborze ćwiczenia). Brakujące (`it.todo`): T09, T15, T21, T22, T25–T27, T33, T35 z powodem w kodzie testu.
 
 ## Zmienione pliki (skrót)
 
@@ -68,3 +68,6 @@ Nowe: `src/engine/policy/*`, `docs/BALLWISE-V2-SPEC.md`, `docs/AUDYT-V2.md`. Zmi
 ## Niewdrożone i otwarte
 
 P0: T06 ma tylko logikę, bez wejścia „minuty meczu” i bez przycisku w UI. P1: podział metryk sprintu, tygodniowe serie na wzorzec, przeniesienie reszty magicznych liczb do rejestru. P2: okluzja czasowa w IQ, `validationStatus` pomiarów, normy, `assetManifest`. Wymagane poza kodem: przegląd prawnika (RODO, MDR, płatności 16–17) i trenera przygotowania motorycznego; walidacja pomiarów z platformą siłową i fotokomórkami.
+
+
+**P1 (runda 3):** tygodniowe serie na wzorzec (Postępy, z zapisu wykonania, miękki próg 20 jako parametr K `strength.weeklySets`, bez przycinania), sRPE tylko jako podgląd 7 dni z aktywności dodatkowych (plan nadal na stałych, decyzja użytkownika), strefy sprintu i przerwy. Nie wdrożone: rozdzielenie RIR serii od RPE sesji, reszta „magicznych liczb”.

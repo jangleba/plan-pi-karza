@@ -99,6 +99,8 @@ export interface Item {
   hyp?: boolean;
   /** Ćwiczenie jest w planie, ale zawodnik nie potwierdził jeszcze, że je umie (ruch niskiego ryzyka). */
   needsConfirm?: boolean;
+  /** Ćwiczenie z grupy prewencyjnych (Nordic, Copenhagen): tylko etykieta, bez deklaracji skuteczności. */
+  prevention?: boolean;
   /** Krótka uwaga przy ćwiczeniu, gdy nie potwierdzono umiejętności lub nadzoru (np. „naucz się pod okiem trenera”). */
   confirmNote?: string;
   /** Przerwa między seriami w sekundach (silnik ćwiczeń); brak = nie pokazujemy. */
