@@ -22,7 +22,8 @@ export const RULES = {
   "strength.progression": R({ id: "strength.progression", status: "P", sourceIds: ["S01"], population: "zdrowi dorośli", rationale: "Podwójna progresja po potwierdzonym wykonaniu; jeden parametr naraz.",
     parameters: { comparableSessions: 2, stepPctMin: 2, stepPctMax: 5 }, constraints: ["bez progresji po niewykonanej sesji", "brak danych: utrzymaj"] }),
   "strength.deload": R({ id: "strength.deload", status: "K", sourceIds: ["S06"], population: "wytrenowani", rationale: "Brak dowodu na obowiązkowy deload co 4–5 tygodni; tydzień 5 cyklu to preferencja produktu.", parameters: { cycleWeeks: 5, setCutPct: 30 }, constraints: ["opcjonalne obniżenie serii o 20–40%"] }),
-  "sprint.volume": R({ id: "sprint.volume", status: "P", sourceIds: ["S13", "S14"], population: "zdrowy dorosły piłkarz", rationale: "Dane sprinterów nie są normą dla piłkarza; start: 4 × 10–20 m przyspieszeń.", parameters: { beginnerFactor: 0.7, minorMaxM: 30, minorMaxSets: 4 } }),
+  "strength.weeklySets": R({ id: "strength.weeklySets", status: "K", sourceIds: ["S01"], population: "dorośli, trening siłowy ogólnie", rationale: "Brak progu dla piłkarzy; to miękkie ostrzeżenie produktu, nie norma. Specyfikacja każe rejestrować serie wg wzorca, nie wymuszać 10 serii na grupę.", parameters: { softMaxPerPattern: 20 } }),
+  "sprint.volume": R({ id: "sprint.volume", status: "P", sourceIds: ["S13", "S14"], population: "zdrowy dorosły piłkarz", rationale: "Dane sprinterów nie są normą dla piłkarza; start: 4 × 10–20 m przyspieszeń.", parameters: { beginnerFactor: 0.7, minorMaxM: 30, minorMaxSets: 4, accelRestS: 120, flyRestS: 240 } }),
   "sprint.nearMatch": R({ id: "sprint.nearMatch", status: "K", sourceIds: ["S18", "S19", "S20"], population: "zawodnicy z dużą ekspozycją meczową", rationale: "Optimum nie jest wykazane; ostrożność blisko meczu.", parameters: { md3MaxM: 20 } }),
   "plyo.start": R({ id: "plyo.start", status: "P", sourceIds: ["S15", "S16"], population: "młodzież i dorośli", rationale: "Dawka optymalna niepewna; start np. 2 × 5 prostych skoków.", parameters: { startSets: 2, startReps: 5 }, constraints: ["jedno lądowanie = dwa kontakty kończyn przy skoku obunóż"] }),
   "congestion": R({ id: "congestion", status: "P", sourceIds: ["S19", "S20", "S33"], population: "zawodnicy męscy, profesjonalni", rationale: "Heurystyka, nie ocena ryzyka.", parameters: { gapHours: 96 } }),
@@ -57,8 +58,13 @@ export const REASON_CODES = {
   SAFETY_STOP: { pl: "Nowy ból, uraz lub złe samopoczucie: dziś bez treningu.", en: "New pain, injury or feeling unwell: no training today." },
   MEASUREMENT_LOW_QUALITY: { pl: "Nagranie jest zbyt słabej jakości, więc nie podajemy wyniku. Powtórz pomiar.", en: "The recording quality is too low, so no result is given. Please repeat the test." },
   CHECKIN_MISSING: { pl: "Bez check-inu pokazujemy lżejszy plan, bez maksymalnego sprintu i interwałów.", en: "Without a check-in we show a lighter plan, without max sprints and intervals." },
+  RETURN_UNCLEARED: { pl: "Przerwa po kontuzji lub chorobie: bez sprintu, skoków i intensywnych interwałów, dopóki nie potwierdzi tego lekarz lub fizjoterapeuta.", en: "Break after an injury or illness: no sprinting, jumping or hard intervals until a doctor or physiotherapist clears you." },
   MATCH_WINDOW: { pl: "Dzień blisko meczu: ograniczamy sprint, skoki i ciężkie ćwiczenia nóg.", en: "Day near a match: we limit sprinting, jumps and heavy leg work." },
 } as const;
+/** Migawka wersji reguł w chwili generowania planu: historia zostaje odtwarzalna po zmianie reguł (V2 T34). */
+export function ruleVersions(): Record<string, number> {
+  return Object.fromEntries(Object.entries(RULES).map(([id, r]) => [id, r.version]));
+}
 export type ReasonCode = keyof typeof REASON_CODES;
 
 /** Liczbowy parametr reguły (rzuca, gdy brak: błąd konfiguracji ma być widoczny w testach, nie w UI). */

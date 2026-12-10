@@ -11,15 +11,15 @@ import { VARIANTS } from "../exercise/variants";
 import { TEMPLATES } from "../library";
 import { buildContext } from "../exercise/history";
 import { emptyState } from "../exercise/history";
-import { dedupeEvents, deriveMatchWindows, decideDay, enforceDecision, plyoMetrics, sRpeAu, sumLoad, validateRules, RULES, REASON_CODES, SOURCES_V2 } from "./index";
+import { dedupeEvents, deriveMatchWindows, decideDay, topUpOffer, enforceDecision, plyoMetrics, sRpeAu, sumLoad, validateRules, RULES, REASON_CODES, ruleVersions, SOURCES_V2 } from "./index";
 
 /** Testy akceptacyjne BallWise V2 (docs/BALLWISE-V2-SPEC.md, sekcja 15). Testy powiązane z dokumentem T01–T35; brak funkcji = `it.todo` z powodem. */
-const ctx = (o: Record<string, unknown> = {}): ReturnType<typeof buildContext> => buildContext(emptyState(), { age: 25, level: "intermediate", position: "pomocnik", equipment: ["gym", "bodyweight"], weekInCycle: 1, ...o } as never);
+const ctx = (o: Record<string, unknown> = {}): ReturnType<typeof buildContext> => buildContext(emptyState(), { age: 25, level: "intermediate", position: "pomocnik", equipment: ["gym", "bodyweight"], weekInCycle: 1, ...o });
 const base = { checkedIn: true, isClub: false } as const;
 
 describe("V2 / P0", () => {
   it("T01 15 lat: brak dostępu do produktu", () => { expect(assessAge({ declaredAge: 15, declaredOn: "2026-12-09" }, "2026-12-09").status).not.toBe("ok"); });
-  it("T02 16 lat bez opanowania: ryzykowne ćwiczenie jest zastąpione", () => { const c = ctx({ age: 16, level: "beginner" }); expect(qualify(VARIANTS["hang-power-clean"]!, c, { strict: false } as never).ok).toBe(false); });
+  it("T02 16 lat bez opanowania: ryzykowne ćwiczenie jest zastąpione", () => { const c = ctx({ age: 16, level: "beginner" }); expect(qualify(VARIANTS["hang-power-clean"]!, c, { ignorePrefs: true }).ok).toBe(false); });
   it("T03 ostry ból lub omdlenie: blokada, bez dozwolonych ekspozycji i z komunikatem", () => {
     for (const symptom of ["pain", "severe"] as const) { const d = decideDay({ ...base, phase: "free", symptom }); expect(d.status).toBe("blocked"); expect(d.allowed).toEqual([]); expect(d.reasonCodes).toContain("SAFETY_STOP"); expect(d.messagePl).toBeTruthy(); }
     expect(decideDay({ ...base, phase: "free", symptom: "severe" }).messagePl).toContain("112");
@@ -51,7 +51,7 @@ describe("V2 / P0", () => {
     const n = (w: typeof w0) => w.days.filter((d) => d.session).length;
     expect(n(w1)).toBeLessThanOrEqual(n(w0));
   });
-  it("T13 brak 1RM: nie powstaje fikcyjne % 1RM", () => { expect(estimatedRM(undefined)).toBeNull(); expect(estimatedRM({ kg: 100, reps: 5, completion: "partial" } as never)).toBeNull(); });
+  it("T13 brak 1RM: nie powstaje fikcyjne % 1RM", () => { expect(estimatedRM(undefined)).toBeNull(); expect(estimatedRM({ date: "2026-01-01", kg: 100, reps: 5, completion: "partial" })).toBeNull(); });
   it("T14 MAS i dystanse interwałów", () => {
     const m = calcMas(1400, 300);
     expect(m.kmh).toBeCloseTo(16.8, 5);
@@ -105,15 +105,58 @@ describe("V2 / P0", () => {
     expect(out.split("\n").filter((f) => f && !f.includes("acceptance.test") && !f.includes("policy/rules.ts"))).toEqual([]);
   });
 
-  it.todo("T06 top-up dla zawodnika z 0 minut: brak funkcji top-up w aplikacji (nie ma automatycznego dokładania; nie wdrożono opcji)");
   it.todo("T09 mecz przesunięty: planer przelicza przyszłość, a wykonane sesje są w historii; brak testu E2E historii");
   it.todo("T15 VIFT 18 km/h nie jest MAS: aplikacja nie ma typów VIFT/Yo-Yo (brak wymagania wdrożone)");
   it.todo("T21 niska jakość nagrania: istnieje próg pewności w detekcji skoku, brak kompletnego testu odrzucenia");
   it.todo("T22 brak normy: aplikacja nie liczy percentyli (brak funkcji)");
   it.todo("T25–T27 opiekun/płatność, autoryzacja wideo, usunięcie konta: pokryte w src/legal/db.test.ts i account-fn.test.ts (migracje lokalnie, nie na produkcji)");
-  it.todo("T28 asset bez praw nie trafia do builda: rejestr licencji istnieje, brak blokady buildu");
-  it.todo("T32 uraz/choroba jako powód przerwy: cel „powrót po przerwie” nie rozróżnia przyczyny (konflikt ze specyfikacją)");
+  // T28: src/legal/assets.test.ts (npm run check:assets)
   it.todo("T33 klubowy trening siłowy bez danych: silnik nie przypisuje klubowi objętości, brak osobnego testu");
-  it.todo("T34 aktualizacja ruleVersion z zachowaniem historii: wersje reguł w rejestrze, brak zapisu wersji w wygenerowanym planie poza POLICY_VERSION");
   it.todo("T35 tylko gumy, bez partnera: pokryte w testach sprzętu (GearPicker), bez osobnego testu V2");
+});
+
+describe("V2 T06 i T32", () => {
+  const base = { phase: "MD+1" as const, checkedIn: true, isClub: false };
+  it("T06: 0 minut, brak konfliktów → top-up możliwy, nie obowiązkowy", () => {
+    const dec = decideDay({ ...base, phase: "free" });
+    const o = topUpOffer(0, dec);
+    expect(o.offered).toBe(true);
+    expect(o.mandatory).toBe(false);
+  });
+  it("T06: brak danych o minutach (null) nie jest zerem i nie daje top-upu", () => {
+    expect(topUpOffer(null, decideDay({ ...base, phase: "free" })).offered).toBe(false);
+    expect(topUpOffer(undefined, decideDay({ ...base, phase: "free" })).offered).toBe(false);
+  });
+  it("T06: konflikt (okno meczowe) blokuje top-up", () => {
+    expect(topUpOffer(0, decideDay({ ...base, phase: "MD-1" })).offered).toBe(false);
+  });
+  it("T32: uraz lub choroba bez zgody → brak sprintu, skoków, interwałów, wymagany przegląd", () => {
+    for (const reason of ["injury", "illness"] as const) {
+      const d = decideDay({ ...base, phase: "free", returnReason: reason });
+      for (const e of ["acceleration", "max_velocity", "plyometric", "hiit", "rsa"] as const) expect(d.allowed).not.toContain(e);
+      expect(d.reasonCodes).toContain("RETURN_UNCLEARED");
+      expect(d.requiresReview).toBe(true);
+    }
+  });
+  it("T32: zwykła przerwa nie blokuje; zgoda lekarza znosi blokadę po urazie", () => {
+    expect(decideDay({ ...base, phase: "free", returnReason: "rest" }).reasonCodes).not.toContain("RETURN_UNCLEARED");
+    expect(decideDay({ ...base, phase: "free", returnReason: "injury", returnCleared: true }).reasonCodes).not.toContain("RETURN_UNCLEARED");
+  });
+});
+
+describe("V2 T34", () => {
+  it("migawka wersji reguł jest kopią: zmiana reguły nie zmienia zapisanej historii", () => {
+    const before = ruleVersions();
+    const saved = { ...before };
+    RULES["strength.rir"].version += 1;
+    try {
+      expect(saved["strength.rir"]).toBe(before["strength.rir"]);
+      expect(ruleVersions()["strength.rir"]).toBe((before["strength.rir"] ?? 0) + 1);
+    } finally { RULES["strength.rir"].version -= 1; }
+  });
+  it("wygenerowany wybór ćwiczenia zawiera wersje reguł", () => {
+    const t = TEMPLATES.find((x) => x.id === "strength-volume")!;
+    const sel = Object.values(generateSession(ctx(), t, { date: "d", deload: false }).selections)[0];
+    expect(sel?.ruleVersions?.["strength.rir"]).toBeGreaterThan(0);
+  });
 });

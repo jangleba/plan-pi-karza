@@ -1,6 +1,7 @@
 import { LADDERS } from "../bodyweight";
 import type { Block, Item, SessionTemplate } from "../library";
 import { isHighRisk, qualify, type Qualification } from "./qualify";
+import { ruleVersions } from "../policy/rules";
 import { POLICY_VERSION, formatRx, prescribe, rxFromItem, rxNote, tuneSprint } from "./rx";
 import { SWAPS, swapsFrom } from "./swaps";
 import { VARIANTS } from "./variants";
@@ -122,9 +123,9 @@ export function generateSession(ctx: AthleteContext, template: SessionTemplate, 
       const young = ctx.age < 18;
       const hypRx = item.hyp && pick.v.allowedPrescriptionTypes[0] === "strength";
       const rx0 = hypRx ? prescribe(pick.v, slot.role, phase, { hyp: true, young, beginner: ctx.level === "beginner", sets: item.sets }) : same ? rxFromItem(item, pick.v) : prescribe(pick.v, slot.role, phase, { young, beginner: ctx.level === "beginner" });
-      const rx = tuneSprint(rx0, { level: ctx.level, age: ctx.age, mdPhase: ctx.mdPhase });
+      const rx = tuneSprint(rx0, { level: ctx.level, age: ctx.age, mdPhase: ctx.mdPhase, fn: slot.fn });
       const selId = `sel:${itemId}`;
-      selections[selId] = { id: selId, itemId, slotId: slot.id, variantId: pick.v.id, code: pick.code, reasonPl: pick.reasonPl, rejected: elig.rejected.map((r) => ({ variantId: r.variantId, code: r.code })), policyVersion: POLICY_VERSION, seed: ctx.seed };
+      selections[selId] = { id: selId, itemId, slotId: slot.id, variantId: pick.v.id, code: pick.code, reasonPl: pick.reasonPl, rejected: elig.rejected.map((r) => ({ variantId: r.variantId, code: r.code })), policyVersion: POLICY_VERSION, ruleVersions: ruleVersions(), seed: ctx.seed };
       items.push({ itemId, slot, variantId: pick.v.id, variantVersion: pick.v.version, rx, ...(same && item.note ? { note: item.note } : {}), selectionId: selId, ...(elig.soft[pick.v.id] ? { soft: elig.soft[pick.v.id] } : {}) });
     });
     // uzupełnienie z puli: za każde pominięte ćwiczenie tego bloku jeden dopuszczony ruch tego samego wzorca (nowa recepta, bez skipów zawodnika)
@@ -140,7 +141,7 @@ export function generateSession(ctx: AthleteContext, template: SessionTemplate, 
       const itemId = `${o.itemId}+fill`;
       const selId = `sel:${itemId}`;
       const slot: Slot = { ...o.slot, id: `${o.slot.id}+fill`, fn: cand.functions[0] ?? o.slot.fn, role: cand.roles.includes("accessory") ? "accessory" : cand.roles[0]!, preferred: [cand.id] };
-      selections[selId] = { id: selId, itemId, slotId: slot.id, variantId: cand.id, code: "backfill", reasonPl: "Uzupełnienie: pierwotne ćwiczenie odpadło, więc wzięto dopuszczony ruch tego samego wzorca.", rejected: [], policyVersion: POLICY_VERSION, seed: ctx.seed };
+      selections[selId] = { id: selId, itemId, slotId: slot.id, variantId: cand.id, code: "backfill", reasonPl: "Uzupełnienie: pierwotne ćwiczenie odpadło, więc wzięto dopuszczony ruch tego samego wzorca.", rejected: [], policyVersion: POLICY_VERSION, ruleVersions: ruleVersions(), seed: ctx.seed };
       const qc = qualify(cand, ctx);
       items.push({ itemId, slot, variantId: cand.id, variantVersion: cand.version, rx: prescribe(cand, slot.role, phase), selectionId: selId, ...(qc.ok && qc.soft ? { soft: qc.soft } : {}) });
     }
@@ -165,7 +166,7 @@ export function generateSession(ctx: AthleteContext, template: SessionTemplate, 
       const itemId = `${opts.date}:${template.id}/fill${extra.length}`;
       const selId = `sel:${itemId}`;
       const slot: Slot = { id: `${template.id}/fill${extra.length}`, fn: v.functions[0] ?? "unknown", role: "accessory", preferred: [id], blockTitle: "Uzupełnienie" };
-      selections[selId] = { id: selId, itemId, slotId: slot.id, variantId: id, code: "backfill", reasonPl: "Uzupełnienie sesji do pełnej liczby ćwiczeń.", rejected: [], policyVersion: POLICY_VERSION, seed: ctx.seed };
+      selections[selId] = { id: selId, itemId, slotId: slot.id, variantId: id, code: "backfill", reasonPl: "Uzupełnienie sesji do pełnej liczby ćwiczeń.", rejected: [], policyVersion: POLICY_VERSION, ruleVersions: ruleVersions(), seed: ctx.seed };
       extra.push({ itemId, slot, variantId: id, variantVersion: v.version, rx: prescribe(v, "accessory", phase), selectionId: selId, ...(q.soft?.length ? { soft: q.soft } : {}) });
     }
     if (extra.length) blocks.push({ title: "Uzupełnienie", items: extra });
@@ -186,7 +187,7 @@ export function toBlocks(session: GeneratedSession): Block[] {
   return session.blocks.map((b) => ({
     title: b.title,
     items: b.items.map((i): Item => ({
-      id: i.itemId, exerciseId: i.variantId, sets: i.rx.sets, reps: formatRx(i.rx), ...(i.soft?.length && (i.soft.includes("supervision") || (VARIANTS[i.variantId] && isHighRisk(VARIANTS[i.variantId]!))) ? { needsConfirm: true, confirmNote: "naucz się pod okiem trenera" } : {}),
+      id: i.itemId, exerciseId: i.variantId, sets: i.rx.sets, ...(VARIANTS[i.variantId]?.secondaryGoals.some((g) => g === "NORDIC_RCT" || g === "COPENHAGEN_RCT") ? { prevention: true } : {}), reps: formatRx(i.rx), ...(i.soft?.length && (i.soft.includes("supervision") || (VARIANTS[i.variantId] && isHighRisk(VARIANTS[i.variantId]!))) ? { needsConfirm: true, confirmNote: "naucz się pod okiem trenera" } : {}),
       ...((i.note ?? rxNote(i.rx)) ? { note: (i.note ?? rxNote(i.rx))! } : {}),
       ...(b.title !== "Warm-up" && i.rx.sets > 1 && "restS" in i.rx && (i.rx.restS ?? 0) >= 45 ? { restS: i.rx.restS } : {}),
       ...(i.rx.type === "strength" && i.rx.load.pctRM ? { pctRM: i.rx.load.pctRM } : {}),

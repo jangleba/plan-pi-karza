@@ -113,12 +113,33 @@ export function rxNote(rx: Rx): string | undefined {
  * Objętość i dystans sprintu dostosowane do zawodnika i dnia: początkujący mają mniej powtórzeń, poniżej 18 lat sprint do 30 m i maks. 4 serie,
  * a w MD-3 maksymalny sprint tylko do 20 m. Dawki to polityka produktu, do przeglądu trenera.
  */
-export function tuneSprint(rx: Rx, o: { level: string; age: number; mdPhase?: string }): Rx {
+export function tuneSprint(rx: Rx, o: { level: string; age: number; mdPhase?: string; fn?: string }): Rx {
   if (rx.type !== "sprint") return rx;
   let { sets, workM } = rx;
+  let restS = rx.restS;
+  // prędkość lotna: dłuższa przerwa niż po przyspieszeniach (3–6 min wg specyfikacji; wartości w rejestrze, do przeglądu trenera)
+  if (sprintZone(o.fn) === "fly") restS = Math.max(restS ?? 0, rnum("sprint.volume", "flyRestS"));
   if (o.level === "beginner") sets = Math.max(2, Math.round(sets * 0.7));
   if (o.age < 18) { sets = Math.min(sets, 4); workM = Math.min(workM, 30); }
   if (o.mdPhase === "MD-3") workM = Math.min(workM, 20);
-  if (sets === rx.sets && workM === rx.workM) return rx;
-  return { ...rx, sets, workM, ...(workM !== rx.workM || rx.text ? { text: `${workM} m` } : {}) };
+  if (sets === rx.sets && workM === rx.workM && restS === rx.restS) return rx;
+  return { ...rx, sets, workM, restS, ...(workM !== rx.workM || rx.text ? { text: `${workM} m` } : {}) };
+}
+
+export type SprintZone = "accel" | "fly" | "curve";
+/** Strefa sprintu wg funkcji slotu: start/przyspieszenie, prędkość lotna (bieg pionowy, ekspozycja na prędkość) lub łuk. */
+export function sprintZone(fn?: string): SprintZone {
+  return fn === "max_speed" || fn === "speed_exposure" ? "fly" : fn === "curve" ? "curve" : "accel";
+}
+/** Metry sprintu w sesji, osobno dla stref (liczy tylko ćwiczenia z receptą sprintu, bez rozgrzewkowych drilli). */
+export function sprintMetrics(items: Array<{ slot: { fn: string }; rx: Rx }>): { accelM: number; flyM: number; curveM: number; runInM: number } {
+  const m = { accelM: 0, flyM: 0, curveM: 0, runInM: 0 };
+  for (const i of items) {
+    if (i.rx.type !== "sprint" || i.slot.fn === "sprint_prep" || i.slot.fn === "acceleration_skill") continue;
+    const meters = i.rx.sets * i.rx.reps * i.rx.workM;
+    const z = sprintZone(i.slot.fn);
+    if (z === "fly") m.flyM += meters; else if (z === "curve") m.curveM += meters; else m.accelM += meters;
+    m.runInM += i.rx.sets * i.rx.reps * i.rx.runInM;
+  }
+  return m;
 }

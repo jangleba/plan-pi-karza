@@ -1,5 +1,6 @@
 import { allItems } from "./generate";
 import { qualify } from "./qualify";
+import { ruleVersions } from "../policy/rules";
 import { POLICY_VERSION, prescribe } from "./rx";
 import { findSwap, swapsFrom, type SwapScope } from "./swaps";
 import { VARIANTS } from "./variants";
@@ -35,7 +36,7 @@ const mapItems = (s: GeneratedSession, f: (i: PlannedItem) => PlannedItem | null
   ...s, blocks: s.blocks.map((b) => ({ ...b, items: b.items.flatMap((i) => { const r = f(i); return r ? [r] : []; }) })).filter((b) => b.items.length),
 });
 const note = (s: GeneratedSession, id: string, code: Selection["code"], reasonPl: string, variantId: string, slot: Slot, itemId: string): Selection =>
-  ({ id, itemId, slotId: slot.id, variantId, code, reasonPl, rejected: [], policyVersion: POLICY_VERSION, seed: "user" });
+  ({ id, itemId, slotId: slot.id, variantId, code, reasonPl, rejected: [], policyVersion: POLICY_VERSION, ruleVersions: ruleVersions(), seed: "user" });
 
 /**
  * Podgląd zmiany. Ten sam walidator (kwalifikacja + walidacja sesji) jest używany przy `apply`.

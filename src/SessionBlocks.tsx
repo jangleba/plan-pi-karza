@@ -67,6 +67,7 @@ export function SessionBlocks({ blocks, mode, log, weights, onWeight, onOpen, on
                           {i.restS ? ` · przerwa ${restLabel(i.restS)}` : ""}
                           {i.note ? ` · ${i.note}` : ""}
                         </span>
+                        {i.prevention && <span className="block text-xs text-muted">Ćwiczenie prewencyjne (tył uda lub przywodziciele). To trening, nie gwarancja uniknięcia urazu.</span>}
                         {i.needsConfirm && <span className="block text-xs text-ink/80">{i.confirmNote ?? "naucz się pod okiem trenera"}</span>}
                         {!prev && isLoaded(i.exerciseId) && <span className="block text-xs text-muted">Pierwszy raz: zacznij lekko, 2–3 powtórzenia w zapasie.</span>}
                         {choiceNote(prev) && <span className="block text-xs text-ink/80">{choiceNote(prev)}</span>}
